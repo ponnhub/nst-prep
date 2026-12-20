@@ -346,6 +346,37 @@ body.dark #gate input[type=password]{background:#2a2b30;color:#eee;border-color:
 #gate button{margin-top:12px;width:100%;font-size:1.05rem;padding:11px;border-radius:8px;border:1px solid #1d5e2e;background:#1f6b35;color:#fff;font-family:inherit}
 #gate label{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:12px;font-size:.95rem}
 #gate .gerr{color:#b3261e;min-height:1.4em;margin-top:8px;font-weight:700}body.dark #gate .gerr{color:#ff8a80}
+
+#nickGate{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:#efece4;padding:20px}
+body.dark #nickGate{background:#111214}
+body.need-nick:not(.locked){overflow:hidden}
+body.need-nick:not(.locked)>:not(#nickGate):not(#gate){visibility:hidden}
+body.need-nick:not(.locked) #nickGate{display:flex}
+#nickGate .gbox{background:#fffdf8;border:1px solid #bbb;box-shadow:0 4px 16px rgba(0,0,0,.15);border-radius:14px;max-width:390px;width:100%;padding:26px 22px;text-align:center;font-family:Taviraj,serif;color:#111}
+body.dark #nickGate .gbox{background:#1d1e22;border-color:#444;color:#eee}
+#nickGate h1{font-size:1.25rem;margin:0 0 6px}
+#nickGate p{margin:4px 0 14px;font-size:.94rem;opacity:.82;line-height:1.45}
+#nickGate input[type=text]{font-size:1.15rem;text-align:center;width:100%;padding:11px 12px;border:1px solid #888;border-radius:10px;background:#fff;color:#111;box-sizing:border-box;font-family:inherit}
+body.dark #nickGate input[type=text]{background:#2a2b30;color:#eee;border-color:#666}
+#nickGate button[type=submit]{margin-top:12px;width:100%;font-size:1.05rem;padding:11px;border-radius:10px;border:1px solid #1d5e2e;background:#1f6b35;color:#fff;font-family:inherit;font-weight:700;cursor:pointer}
+#nickGate button[type=submit]:disabled{opacity:.65;cursor:wait}
+#nickGate .gcancel{margin-top:8px;width:100%;font-size:.92rem;padding:8px;border-radius:8px;border:1px solid #999;background:transparent;color:inherit;font-family:inherit;cursor:pointer;display:none}
+#nickGate .gerr{color:#b00020;font-size:.9rem;min-height:1.4em;margin-top:8px;font-weight:700}
+body.dark #nickGate .gerr{color:#ff8a80}
+#nickGate .ghint{font-size:.82rem;opacity:.7;margin-top:10px;line-height:1.4}
+.sync-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+.sync-info{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.95em;min-width:0}
+.sync-nick{font-weight:700;word-break:break-word}
+.sync-st{display:inline-flex;align-items:center;gap:5px;font-size:.82em;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.03);color:var(--muted)}
+body.dark .sync-st{background:rgba(255,255,255,.06)}
+.sync-st.ok{color:#15803d;border-color:#86efac;background:rgba(22,163,74,.1)}
+body.dark .sync-st.ok{color:#86efac;border-color:#166534;background:rgba(22,163,74,.18)}
+.sync-st.busy{color:#b45309;border-color:#fcd34d;background:rgba(245,158,11,.12)}
+body.dark .sync-st.busy{color:#fcd34d;border-color:#92400e}
+.sync-st.err,.sync-st.off{color:#b91c1c;border-color:#fca5a5;background:rgba(220,38,38,.1)}
+body.dark .sync-st.err,body.dark .sync-st.off{color:#fca5a5;border-color:#7f1d1d}
+.sync-acts{display:flex;gap:8px;flex-wrap:wrap}
+.sync-acts .btn{font-size:.85em;padding:6px 11px;border-radius:9px}
 </style>
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gTitle"><form class="gbox" id="gForm" autocomplete="off">
 <h1 id="gTitle">🔒 ติวนายสิบตำรวจ</h1><p>กรุณาใส่รหัสผ่านเพื่อเข้าใช้งาน</p>
@@ -358,9 +389,19 @@ try{var u=JSON.parse(localStorage.getItem('nstPrep1')||'{}').ui;if(u&&u.dark)doc
 var ok=false;try{ok=localStorage.getItem(K)===H||sessionStorage.getItem(K)===H}catch(e){}
 if(!ok)document.body.classList.add('locked');
 document.getElementById('gForm').onsubmit=function(e){e.preventDefault();var v=document.getElementById('gPin').value.trim();
-if(h(v)===H){try{(document.getElementById('gRem').checked?localStorage:sessionStorage).setItem(K,H)}catch(e){}document.body.classList.remove('locked');document.getElementById('gErr').textContent=''}
+if(h(v)===H){try{(document.getElementById('gRem').checked?localStorage:sessionStorage).setItem(K,H)}catch(e){}document.body.classList.remove('locked');document.getElementById('gErr').textContent='';if(window._onPinUnlocked)window._onPinUnlocked()}
 else{document.getElementById('gErr').textContent='รหัสไม่ถูกต้อง กรุณาลองใหม่';document.getElementById('gPin').value='';document.getElementById('gPin').focus()}};
 if(!ok)setTimeout(function(){var p=document.getElementById('gPin');p&&p.focus()},50)})();</script>
+<div id="nickGate" role="dialog" aria-modal="true" aria-labelledby="nTitle"><form class="gbox" id="nForm" autocomplete="off">
+<h1 id="nTitle">👤 ใส่ชื่อเล่นของคุณ</h1>
+<p>เพื่อจำและซิงก์ความคืบหน้าทั้ง 3 แอปข้ามเครื่อง</p>
+<input type="text" id="nInput" maxlength="40" placeholder="เช่น เหลิม, ต้น, ฟ้า" aria-label="ชื่อเล่น" autocomplete="off">
+<button type="submit" id="nSubmit">เริ่มใช้งาน</button>
+<button type="button" class="gcancel" id="nCancel">ยกเลิก</button>
+<div class="gerr" id="nErr" role="alert"></div>
+<div class="ghint">ใช้ชื่อเล่นเดิมบนเครื่องอื่นเพื่อดึงความคืบหน้ากลับมาได้ทันที</div>
+</form></div>
+<script>(function(){try{if(!(localStorage.getItem('nstPrepNick')||'').trim())document.body.classList.add('need-nick')}catch(e){}})();</script>
 
 <header class="topwrap"><div class="top" id="top"></div><div class="tools" id="tools" role="toolbar" aria-label="ตั้งค่าการแสดงผล"></div></header><main id="main"></main>
 <div class="sheet" id="sheet"></div><div class="toast" id="toast"></div><div id="zoom"></div>
@@ -515,7 +556,7 @@ const bySet=s=>Q.filter(q=>q.s===s);
 const LS='nstPrep1';
 let st; try{st=JSON.parse(localStorage.getItem(LS))||{}}catch(e){st={}}
 st.cur=st.cur||{};st.att=st.att||{};st.qs=st.qs||{};st.lt=st.lt||{};st.plan=st.plan||{};st.cfg=st.cfg||{min:150};st.sus=st.sus||{};
-const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){toast('บันทึกไม่ได้ (พื้นที่เต็ม?)')}};
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){toast('บันทึกไม่ได้ (พื้นที่เต็ม?)')}if(typeof syncMarkDirty==='function')syncMarkDirty('app1')};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const KN=['','1','2','3','4'];
@@ -790,7 +831,7 @@ if(MOCK_ON&&MK){
   const MLS='nstPrepMock1';
   let ms;try{ms=JSON.parse(localStorage.getItem(MLS))||{}}catch(e){ms={}}
   ms.cur=ms.cur||{};
-  const msave=()=>{try{localStorage.setItem(MLS,JSON.stringify(ms))}catch(e){toast('บันทึกไม่ได้')}};
+  const msave=()=>{try{localStorage.setItem(MLS,JSON.stringify(ms))}catch(e){toast('บันทึกไม่ได้')}if(typeof syncMarkDirty==='function')syncMarkDirty('mock')};window._reloadMock=()=>{try{ms=JSON.parse(localStorage.getItem(MLS))||{}}catch(e){ms={}}ms.cur=ms.cur||{};};
   const MSET=id=>MK.sets.find(x=>x.id===id);
   const hasKey=q=>!!(q.a);
   const keyLabel=q=>q.asrc==='orig'?'เฉลยต้นฉบับ':'คำนวณเอง ยังไม่มีเฉลยต้นฉบับ';
@@ -873,7 +914,7 @@ function go(h){location.hash='#'+h}
 const PP_LS='nstPrepPP1';
 let ppSt;try{ppSt=JSON.parse(localStorage.getItem(PP_LS))||{}}catch(e){ppSt={}}
 ppSt.ans=ppSt.ans||{};ppSt.star=ppSt.star||{};ppSt.wrong=ppSt.wrong||{};ppSt.done=ppSt.done||{};
-const ppSave=()=>{try{localStorage.setItem(PP_LS,JSON.stringify(ppSt))}catch(e){toast('บันทึกความคืบหน้าไม่ได้')}};
+const ppSave=()=>{try{localStorage.setItem(PP_LS,JSON.stringify(ppSt))}catch(e){toast('บันทึกความคืบหน้าไม่ได้')}if(typeof syncMarkDirty==='function')syncMarkDirty('pp')};
 let PP_DATA=null, PP_PROM=null, ppTickId=null;
 function stopPpTick(){if(ppTickId){clearInterval(ppTickId);ppTickId=null;}}
 function loadPP(){
@@ -895,6 +936,7 @@ V.toc=function(){
   let mDone=0;try{const ms0=JSON.parse(localStorage.getItem('nstPrepMock1')||'{}');Object.values(ms0.cur||{}).forEach(c=>mDone+=Object.keys(c.ans||{}).length);}catch(e){}
   $('#main').innerHTML='<div class="toc-wrap">'+
     '<div class="toc-head"><h1>📚 สารบัญแอปติวนายสิบตำรวจ</h1><p>เลือกชุดข้อสอบที่ต้องการฝึก แยกโทนสีชัดเจน กลับมาเปลี่ยนแอปได้ตลอดเวลา</p></div>'+
+    renderSyncBarHtml()+
     '<div class="toc-grid">'+
       '<a class="app-card c1" href="#home" id="tocApp1">'+
         '<div class="ac-top"><span class="ac-badge">แอปที่ 1 • โทนน้ำเงิน</span><span class="ac-ico">📘</span></div>'+
@@ -915,6 +957,7 @@ V.toc=function(){
         '<div class="ac-meta"><span class="ac-pill">21 ชุด • 3,124 ข้อ</span><span class="ac-pill">เฉลยต้นฉบับ 99.9%</span><span class="ac-pill">วิเคราะห์ข้อสอบในตัว</span>'+(ppDone?'<span class="ac-pill">ตอบแล้ว '+ppDone+' ข้อ</span>':'')+'</div>'+
         '<div class="ac-cta">เข้าแอปที่ 3 →</div></a>'+
     '</div></div>';
+  bindSyncBar();
 };
 
 function renderPPHome(d){
@@ -1118,6 +1161,396 @@ function route(){stopTick();stopPpTick();$('#sheet').classList.remove('open');co
   fn(a,b);if(v!=='paper'||!a||!b)window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 document.addEventListener('click',e=>{const im=e.target.closest('img.qimg');if(!im)return;e.stopPropagation();const z=$('#zoom');z.innerHTML='<img src="'+im.src+'"><div class="zc">แตะเพื่อปิด • ใช้สองนิ้วซูมได้</div>';z.style.display='block';},true);
+
+// ---------- NICKNAME + FIRESTORE CROSS-DEVICE SYNC (rtafsandbox) ----------
+const NICK_LS='nstPrepNick';
+const META_LS='nstPrepSyncMeta';
+const FS_BASE='https://firestore.googleapis.com/v1/projects/rtafsandbox/databases/(default)/documents/nst_sync';
+const SYNC_KEYS={app1:LS, mock:'nstPrepMock1', pp:PP_LS};
+let syncState={status:'idle', msg:'', lastSync:0};
+let syncDirty={app1:false, mock:false, pp:false};
+let syncTimer=null, syncBusy=false, currentUid='';
+
+function getNick(){try{return (localStorage.getItem(NICK_LS)||'').trim()}catch(e){return ''}}
+function normNick(n){return String(n||'').trim().toLowerCase()}
+function loadMeta(){
+  try{const m=JSON.parse(localStorage.getItem(META_LS)||'{}');return {uid:m.uid||'',ts:m.ts||{app1:0,mock:0,pp:0},lastSync:m.lastSync||0}}
+  catch(e){return {uid:'',ts:{app1:0,mock:0,pp:0},lastSync:0}}
+}
+function saveMeta(m){try{localStorage.setItem(META_LS,JSON.stringify(m))}catch(e){}}
+
+function sha256Fallback(str){
+  const bytes=new TextEncoder().encode(str);
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l=bytes.length, bl=l*8, padLen=((l+9+63)&~63);
+  const buf=new Uint8Array(padLen); buf.set(bytes); buf[l]=0x80;
+  const dv=new DataView(buf.buffer); dv.setUint32(padLen-8,Math.floor(bl/4294967296),false); dv.setUint32(padLen-4,bl>>>0,false);
+  const W=new Uint32Array(64);
+  for(let o=0;o<padLen;o+=64){
+    for(let i=0;i<16;i++)W[i]=dv.getUint32(o+i*4,false);
+    for(let i=16;i<64;i++){const s0=((W[i-15]>>>7)|(W[i-15]<<25))^((W[i-15]>>>18)|(W[i-15]<<14))^(W[i-15]>>>3);const s1=((W[i-2]>>>17)|(W[i-2]<<15))^((W[i-2]>>>19)|(W[i-2]<<13))^(W[i-2]>>>10);W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0}
+    let [a,b,c,d,e,f,g,h]=H;
+    for(let i=0;i<64;i++){const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));const ch=(e&f)^((~e)&g);const t1=(h+S1+ch+K[i]+W[i])>>>0;const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));const maj=(a&b)^(a&c)^(b&c);const t2=(S0+maj)>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0}
+    H=[(H[0]+a)>>>0,(H[1]+b)>>>0,(H[2]+c)>>>0,(H[3]+d)>>>0,(H[4]+e)>>>0,(H[5]+f)>>>0,(H[6]+g)>>>0,(H[7]+h)>>>0];
+  }
+  return H.map(x=>x.toString(16).padStart(8,'0')).join('');
+}
+
+async function nickToUid(nick){
+  const msg='nst-prep-v1:'+normNick(nick);
+  if(window.crypto&&crypto.subtle){
+    const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(msg));
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  return sha256Fallback(msg);
+}
+
+function reloadAllApps(){
+  try{st=JSON.parse(localStorage.getItem(LS))||{}}catch(e){st={}}
+  st.cur=st.cur||{};st.att=st.att||{};st.qs=st.qs||{};st.lt=st.lt||{};st.plan=st.plan||{};st.cfg=st.cfg||{min:150};st.sus=st.sus||{};st.en=st.en||{};
+  st.ui=st.ui||{dark:false,fs:18,tools:false};
+  try{ppSt=JSON.parse(localStorage.getItem(PP_LS))||{}}catch(e){ppSt={}}
+  ppSt.ans=ppSt.ans||{};ppSt.star=ppSt.star||{};ppSt.wrong=ppSt.wrong||{};ppSt.done=ppSt.done||{};
+  if(window._reloadMock)window._reloadMock();
+  applyUI();
+}
+
+function hasAnyData(appId, obj){
+  if(!obj||typeof obj!=='object')return false;
+  if(appId==='app1'){
+    return Object.keys(obj.qs||{}).length>0||Object.keys(obj.cur||{}).length>0||Object.keys(obj.att||{}).length>0||Object.keys(obj.lt||{}).length>0||Object.keys(obj.en||{}).length>0||Object.keys(obj.sus||{}).length>0||Object.keys(obj.plan||{}).length>0;
+  }
+  if(appId==='mock'){
+    return Object.values(obj.cur||{}).some(c=>c&&Object.keys(c.ans||{}).length>0);
+  }
+  if(appId==='pp'){
+    return Object.keys(obj.ans||{}).length>0||Object.keys(obj.star||{}).length>0||Object.keys(obj.wrong||{}).length>0;
+  }
+  return false;
+}
+
+function mergeAppData(appId, loc, cld, cloudNewer){
+  if(!loc||typeof loc!=='object')return cld||{};
+  if(!cld||typeof cld!=='object')return loc;
+  const newer=cloudNewer?cld:loc, older=cloudNewer?loc:cld;
+  if(appId==='pp'){
+    return {
+      ans:Object.assign({},older.ans||{},newer.ans||{}),
+      star:Object.assign({},older.star||{},newer.star||{}),
+      wrong:Object.assign({},older.wrong||{},newer.wrong||{}),
+      done:Object.assign({},older.done||{},newer.done||{})
+    };
+  }
+  if(appId==='mock'){
+    const out={cur:{}};
+    const sids=new Set([...Object.keys(loc.cur||{}),...Object.keys(cld.cur||{})]);
+    sids.forEach(sid=>{
+      const lc=(loc.cur||{})[sid], cc=(cld.cur||{})[sid];
+      if(!lc){out.cur[sid]=cc;return}
+      if(!cc){out.cur[sid]=lc;return}
+      const n=cloudNewer?cc:lc, o=cloudNewer?lc:cc;
+      out.cur[sid]={ans:Object.assign({},o.ans||{},n.ans||{}),flag:Object.assign({},o.flag||{},n.flag||{}),el:Math.max(lc.el||0,cc.el||0),mode:n.mode||o.mode||'exam',run:false,done:!!(lc.done||cc.done)};
+    });
+    return out;
+  }
+  const out={cur:{},att:{},qs:{},lt:{},plan:Object.assign({},older.plan||{},newer.plan||{}),cfg:newer.cfg||older.cfg||{min:150},sus:Object.assign({},older.sus||{},newer.sus||{}),en:Object.assign({},older.en||{},newer.en||{}),ui:newer.ui||older.ui||{dark:false,fs:18,tools:false}};
+  if(newer.drill||older.drill)out.drill=newer.drill||older.drill;
+  new Set([...Object.keys(loc.cur||{}),...Object.keys(cld.cur||{})]).forEach(k=>{
+    const lc=(loc.cur||{})[k], cc=(cld.cur||{})[k];
+    if(!lc){out.cur[k]=cc;return}
+    if(!cc){out.cur[k]=lc;return}
+    const n=cloudNewer?cc:lc, o=cloudNewer?lc:cc;
+    out.cur[k]={ans:Object.assign({},o.ans||{},n.ans||{}),flag:Object.assign({},o.flag||{},n.flag||{}),el:Math.max(lc.el||0,cc.el||0),mode:n.mode||o.mode||'exam',run:false};
+  });
+  new Set([...Object.keys(loc.att||{}),...Object.keys(cld.att||{})]).forEach(k=>{
+    const map=new Map();
+    [...((loc.att||{})[k]||[]),...((cld.att||{})[k]||[])].forEach(a=>{if(a&&a.t)map.set(a.t,a)});
+    out.att[k]=Array.from(map.values()).sort((a,b)=>a.t-b.t);
+  });
+  new Set([...Object.keys(loc.qs||{}),...Object.keys(cld.qs||{})]).forEach(k=>{
+    const a=(loc.qs||{})[k]||{s:0,c:0,w:0}, b=(cld.qs||{})[k]||{s:0,c:0,w:0};
+    out.qs[k]={s:Math.max(a.s||0,b.s||0),c:Math.max(a.c||0,b.c||0),w:Math.max(a.w||0,b.w||0)};
+  });
+  new Set([...Object.keys(loc.lt||{}),...Object.keys(cld.lt||{})]).forEach(k=>{
+    const a=(loc.lt||{})[k], b=(cld.lt||{})[k];
+    if(!a)out.lt[k]=b; else if(!b)out.lt[k]=a; else out.lt[k]=(b.d||0)>=(a.d||0)?b:a;
+  });
+  Object.keys(loc.plan||{}).forEach(k=>{
+    if(k!=='sel'&&typeof loc.plan[k]==='object'&&typeof (cld.plan||{})[k]==='object'){
+      out.plan[k]=Object.assign({},older.plan[k]||{},newer.plan[k]||{});
+    }
+  });
+  return out;
+}
+
+function setSyncState(status, msg){
+  syncState.status=status;
+  if(msg!==undefined)syncState.msg=msg;
+  if(status==='ok')syncState.lastSync=Date.now();
+  updateSyncBadge();
+}
+
+function syncBadgeText(){
+  if(syncState.status==='busy')return {cls:'busy',txt:'⏳ กำลังซิงก์...'};
+  if(syncState.status==='ok')return {cls:'ok',txt:'✓ ซิงก์แล้ว'};
+  if(syncState.status==='off')return {cls:'off',txt:'☁️ ออฟไลน์'};
+  if(syncState.status==='err')return {cls:'err',txt:'⚠️ ซิงก์ไม่สำเร็จ'};
+  return {cls:'',txt:'พร้อมซิงก์'};
+}
+
+function updateSyncBadge(){
+  const el=document.getElementById('syncStatusPill');
+  if(!el)return;
+  const b=syncBadgeText();
+  el.className='sync-st '+b.cls;
+  el.textContent=b.txt;
+}
+
+function renderSyncBarHtml(){
+  const nick=getNick();
+  const b=syncBadgeText();
+  return '<div class="sync-bar" id="syncBar">'+
+    '<div class="sync-info"><span class="sync-nick">👤 '+esc(nick||'ยังไม่ระบุชื่อเล่น')+'</span>'+
+    '<span class="sync-st '+b.cls+'" id="syncStatusPill">'+b.txt+'</span></div>'+
+    '<div class="sync-acts"><button type="button" class="btn sm" id="syncNowBtn">🔄 ซิงก์ตอนนี้</button>'+
+    '<button type="button" class="btn sm" id="changeNickBtn">เปลี่ยนชื่อเล่น</button></div></div>';
+}
+
+function bindSyncBar(){
+  const sb=document.getElementById('syncNowBtn');
+  if(sb)sb.onclick=()=>{syncNow(true)};
+  const cb=document.getElementById('changeNickBtn');
+  if(cb)cb.onclick=()=>{openNickGate(true)};
+}
+
+async function fsGet(uid, appId){
+  const r=await fetch(FS_BASE+'/'+uid+'/app/'+appId,{method:'GET',cache:'no-store'});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const doc=await r.json();
+  const f=doc.fields||{};
+  return {
+    payload:f.payload&&f.payload.stringValue?f.payload.stringValue:'{}',
+    updatedAt:f.updatedAt&&f.updatedAt.integerValue?Number(f.updatedAt.integerValue):0
+  };
+}
+
+async function fsPut(uid, appId, payloadStr, updatedAt, useKeepalive){
+  if(payloadStr.length>=900000)throw new Error('Payload too large');
+  const body=JSON.stringify({fields:{
+    payload:{stringValue:payloadStr},
+    updatedAt:{integerValue:String(Math.floor(updatedAt))},
+    nickHash:{stringValue:uid}
+  }});
+  const opts={method:'PATCH',headers:{'Content-Type':'application/json'},body};
+  if(useKeepalive&&body.length<60000)opts.keepalive=true;
+  const r=await fetch(FS_BASE+'/'+uid+'/app/'+appId,opts);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return true;
+}
+
+function syncMarkDirty(appId){
+  if(!getNick())return;
+  syncDirty[appId]=true;
+  const m=loadMeta();
+  m.ts[appId]=Date.now();
+  saveMeta(m);
+  setSyncState('busy');
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(()=>flushDirty(false),1500);
+}
+
+async function flushDirty(useKeepalive){
+  const nick=getNick();
+  if(!nick)return;
+  const keys=Object.keys(syncDirty).filter(k=>syncDirty[k]);
+  if(!keys.length)return;
+  if(!navigator.onLine){setSyncState('off');return}
+  clearTimeout(syncTimer);syncTimer=null;
+  const uid=currentUid||(await nickToUid(nick));
+  currentUid=uid;
+  const meta=loadMeta();
+  meta.uid=uid;
+  setSyncState('busy');
+  let okAll=true;
+  for(const appId of keys){
+    const lsKey=SYNC_KEYS[appId];
+    const raw=localStorage.getItem(lsKey)||'{}';
+    const ts=meta.ts[appId]||Date.now();
+    try{
+      await fsPut(uid,appId,raw,ts,useKeepalive);
+      syncDirty[appId]=false;
+      meta.ts[appId]=ts;
+    }catch(e){
+      okAll=false;
+    }
+  }
+  if(okAll){meta.lastSync=Date.now();saveMeta(meta);setSyncState('ok')}
+  else{saveMeta(meta);setSyncState(navigator.onLine?'err':'off')}
+}
+
+async function syncNow(showToast, forceCloudReplace){
+  const nick=getNick();
+  if(!nick)return;
+  if(!navigator.onLine){setSyncState('off');if(showToast)toast('ออฟไลน์ — ซิงก์ไม่ได้ตอนนี้');return}
+  if(syncBusy)return;
+  syncBusy=true;
+  setSyncState('busy');
+  try{
+    const uid=await nickToUid(nick);
+    currentUid=uid;
+    const meta=loadMeta();
+    meta.uid=uid;
+    let changedLocal=false;
+    await Promise.all(['app1','mock','pp'].map(async appId=>{
+      const lsKey=SYNC_KEYS[appId];
+      const localRaw=localStorage.getItem(lsKey)||'';
+      let localObj={};try{localObj=localRaw?JSON.parse(localRaw):{}}catch(e){localObj={}}
+      const localTs=meta.ts[appId]||0;
+      const cloud=await fsGet(uid,appId);
+      if(forceCloudReplace){
+        if(cloud&&cloud.payload){
+          localStorage.setItem(lsKey,cloud.payload);
+          meta.ts[appId]=cloud.updatedAt||Date.now();
+          changedLocal=true;
+        }else{
+          localStorage.removeItem(lsKey);
+          meta.ts[appId]=0;
+          changedLocal=true;
+        }
+        syncDirty[appId]=false;
+        return;
+      }
+      if(!cloud){
+        if(hasAnyData(appId,localObj)||syncDirty[appId]){
+          const now=localTs||Date.now();
+          await fsPut(uid,appId,JSON.stringify(localObj),now,false);
+          meta.ts[appId]=now;
+          syncDirty[appId]=false;
+        }
+        return;
+      }
+      if(cloud.payload===localRaw){
+        meta.ts[appId]=Math.max(localTs,cloud.updatedAt);
+        syncDirty[appId]=false;
+        return;
+      }
+      let cloudObj={};try{cloudObj=JSON.parse(cloud.payload)}catch(e){cloudObj={}}
+      if(!hasAnyData(appId,localObj)&&!syncDirty[appId]){
+        localStorage.setItem(lsKey,cloud.payload);
+        meta.ts[appId]=cloud.updatedAt;
+        changedLocal=true;
+      }else if(cloud.updatedAt>localTs&&!syncDirty[appId]){
+        localStorage.setItem(lsKey,cloud.payload);
+        meta.ts[appId]=cloud.updatedAt;
+        changedLocal=true;
+      }else if(localTs>cloud.updatedAt&&!hasAnyData(appId,cloudObj)){
+        await fsPut(uid,appId,JSON.stringify(localObj),localTs,false);
+        syncDirty[appId]=false;
+      }else{
+        const merged=mergeAppData(appId,localObj,cloudObj,cloud.updatedAt>=localTs);
+        const mergedRaw=JSON.stringify(merged);
+        const now=Math.max(Date.now(),cloud.updatedAt+1,localTs+1);
+        localStorage.setItem(lsKey,mergedRaw);
+        meta.ts[appId]=now;
+        changedLocal=true;
+        if(mergedRaw!==cloud.payload){
+          await fsPut(uid,appId,mergedRaw,now,false);
+        }
+        syncDirty[appId]=false;
+      }
+    }));
+    meta.lastSync=Date.now();
+    saveMeta(meta);
+    if(changedLocal){
+      reloadAllApps();
+      const act=document.activeElement;
+      const typing=act&&(act.tagName==='INPUT'||act.tagName==='TEXTAREA');
+      if(!typing)route();
+    }
+    setSyncState('ok');
+    if(showToast)toast('ซิงก์ข้อมูลเรียบร้อย ✓');
+  }catch(e){
+    setSyncState(navigator.onLine?'err':'off');
+    if(showToast)toast('ซิงก์ไม่สำเร็จ: '+(e&&e.message?e.message:'ลองใหม่'));
+  }finally{
+    syncBusy=false;
+  }
+}
+
+function openNickGate(canCancel){
+  const inp=document.getElementById('nInput');
+  const err=document.getElementById('nErr');
+  const can=document.getElementById('nCancel');
+  const sub=document.getElementById('nSubmit');
+  err.textContent='';
+  sub.disabled=false;
+  sub.textContent='เริ่มใช้งาน';
+  inp.value=canCancel?'':getNick();
+  can.style.display=canCancel?'block':'none';
+  document.body.classList.add('need-nick');
+  setTimeout(()=>{inp&&inp.focus()},60);
+}
+
+(function initNickGate(){
+  const form=document.getElementById('nForm');
+  const inp=document.getElementById('nInput');
+  const err=document.getElementById('nErr');
+  const can=document.getElementById('nCancel');
+  const sub=document.getElementById('nSubmit');
+  if(!form)return;
+  can.onclick=()=>{document.body.classList.remove('need-nick')};
+  form.onsubmit=async function(e){
+    e.preventDefault();
+    const raw=inp.value.trim();
+    if(!raw){err.textContent='กรุณาใส่ชื่อเล่นก่อนเข้าใช้งาน';inp.focus();return}
+    if(raw.length>40){err.textContent='ชื่อเล่นยาวเกิน 40 ตัวอักษร';return}
+    err.textContent='';
+    sub.disabled=true;
+    sub.textContent='กำลังโหลดข้อมูล...';
+    const prevNick=getNick();
+    const isSwitch=!!(prevNick&&normNick(prevNick)!==normNick(raw));
+    try{
+      if(isSwitch){
+        try{await Promise.race([flushDirty(false),new Promise(r=>setTimeout(r,2500))])}catch(ex){}
+        localStorage.removeItem(LS);
+        localStorage.removeItem('nstPrepMock1');
+        localStorage.removeItem(PP_LS);
+        localStorage.removeItem(META_LS);
+        syncDirty={app1:false,mock:false,pp:false};
+        currentUid='';
+        reloadAllApps();
+      }
+      localStorage.setItem(NICK_LS,raw);
+      currentUid=await nickToUid(raw);
+      await syncNow(false,isSwitch);
+      document.body.classList.remove('need-nick');
+      location.hash='#toc';
+      route();
+    }catch(ex){
+      err.textContent='เชื่อมต่อไม่ได้ แต่เริ่มใช้งานแบบออฟไลน์ได้';
+      document.body.classList.remove('need-nick');
+      route();
+    }finally{
+      sub.disabled=false;
+      sub.textContent='เริ่มใช้งาน';
+    }
+  };
+  window._onPinUnlocked=function(){
+    if(!getNick()){openNickGate(false)}
+    else{syncNow(false,false)}
+  };
+  window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushDirty(true)});
+  window.addEventListener('pagehide',()=>{flushDirty(true)});
+  window.addEventListener('online',()=>{if(getNick())syncNow(false,false)});
+  window.addEventListener('offline',()=>{setSyncState('off')});
+  if(!document.body.classList.contains('locked')){
+    if(!getNick()){openNickGate(false)}
+    else{setTimeout(()=>syncNow(false,false),150)}
+  }
+})();
+
 $('#zoom').onclick=()=>{$('#zoom').style.display='none'};applyUI();
 route();
 })();
