@@ -1066,6 +1066,7 @@ V.toc=function(){
     '</div><div class="toc-legal"><a href="#" id="tocTosLink">เงื่อนไขการใช้งาน / ความเป็นส่วนตัว (v'+TOS_VERSION+')</a></div></div>';
   bindSyncBar();
   bindTosLinks();
+  if(hasSession()&&tosOk())reportAdminPresence('open');
 };
 
 function renderPPHome(d){
@@ -1752,6 +1753,7 @@ async function syncNow(showToast, forceCloudReplace){
       if(!typing)route();
     }
     setSyncProgress('ok','ซิงก์แล้ว (เข้ารหัส AES-256)',100,true);
+    const _act=_adminPendingAction||'sync';_adminPendingAction='';reportAdminPresence(_act);
     if(showToast)toast('ซิงก์ข้อมูลเรียบร้อย (AES-256) ✓');
   }catch(e){
     setSyncProgress(navigator.onLine?'err':'off',navigator.onLine?'ซิงก์ไม่สำเร็จ':'ออฟไลน์',0,true);
@@ -3144,7 +3146,9 @@ async function applyPendingPair(){
     document.getElementById('nickGate').classList.remove('pairmode');
     currentUid=await nickToUid(getNick());
     pairApplying=false;
+    _adminPendingAction='pair';
     await syncNow(false,true);
+    if(_adminPendingAction){_adminPendingAction='';reportAdminPresence('pair');}
     location.hash='#toc';
     route();
     toast('เชื่อมเครื่องสำเร็จ (ชื่อเล่น: '+getNick()+')');
@@ -3183,6 +3187,123 @@ window.addEventListener('hashchange',()=>{
   document.getElementById('sessConfirmBtn').onclick=async()=>{closeSessModal();await startNewSession(getNick())};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePairModal();closeSessModal()}});
 })();
+
+// ---------- ADMIN PRESENCE (ZERO-KNOWLEDGE HYBRID RSA-OAEP + AES-256-GCM) ----------
+const ADMIN_PUBKEY_SPKI_B64='MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn4FcTRFg8rW17G01MnyKSU5VAPwajRkBlmPW3o0KqbHajs6ki9B3wtqE61crAMrWlTM4Jxc+2s9K7Tszxep7jNWtHIBNJKbXbd16fMJSfXXsnAonk2PV4VL0h7MWOSgNmqvHdCbtUu4RO1TBfLVhI8axWFwGtd2oxNkW0E09Ssbci6hiDgPcFQm8ZcSvY/teiEd/EFLLrrUZowMRt2ds6KwS4r9fzXi8tuJ+a4oBBoUlpyhb61cAJ32kUnM9JWnwyA28F6gl8B7VZfND6CtM+g7vegcw20hOxPJNigZnBQay6sN+oPu4hNClQxGZeGSSAe3IYqweCIUE0nUkSVGm4wIDAQAB';
+const FS_ADMIN_BASE='https://firestore.googleapis.com/v1/projects/research-thai-rtaf/databases/(default)/documents/nst_admin_users';
+const FIRST_SEEN_LS='nstPrepFirstSeen';
+let _adminPubKeyProm=null, _adminLastOpenTs=0, _adminLastAnyTs=0, _adminPendingAction='';
+
+function getAdminPubKey(){
+  if(_adminPubKeyProm)return _adminPubKeyProm;
+  _adminPubKeyProm=(async()=>{
+    if(!(window.crypto&&crypto.subtle))throw new Error('no webcrypto');
+    return crypto.subtle.importKey('spki',b64ToBytes(ADMIN_PUBKEY_SPKI_B64),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+  })().catch(e=>{_adminPubKeyProm=null;throw e});
+  return _adminPubKeyProm;
+}
+
+function detectDevice(){
+  try{
+    const ua=navigator.userAgent||'';
+    if(/iPhone/i.test(ua))return 'iPhone';
+    if(/iPad/i.test(ua)||(/Macintosh/i.test(ua)&&(navigator.maxTouchPoints||0)>1))return 'iPad';
+    if(/Android/i.test(ua))return 'Android';
+    if(/Macintosh|Mac OS/i.test(ua))return 'Mac';
+    if(/Windows/i.test(ua))return 'Windows';
+    return 'Other';
+  }catch(e){return 'Other'}
+}
+
+function getOrSetFirstSeen(now){
+  try{
+    const v=Number(localStorage.getItem(FIRST_SEEN_LS));
+    if(v&&v>1700000000000)return v;
+    localStorage.setItem(FIRST_SEEN_LS,String(now));
+    return now;
+  }catch(e){return now}
+}
+
+function collectAdminSummary(action,now){
+  let a1Done=0,a1Stars=0;
+  try{
+    const o=JSON.parse(localStorage.getItem(LS)||'{}');
+    const seen=new Set(Object.keys(o.qs||{}));
+    Object.entries(o.cur||{}).forEach(([setId,c])=>{
+      if(!c)return;
+      if(c.ans)Object.keys(c.ans).forEach(n=>{if(c.ans[n]!==undefined&&c.ans[n]!=='')seen.add(setId+'-'+n)});
+      if(c.flag)Object.values(c.flag).forEach(v=>{if(v)a1Stars++});
+    });
+    a1Done=seen.size;
+  }catch(e){}
+  let mDone=0,mStars=0;
+  try{
+    const o=JSON.parse(localStorage.getItem('nstPrepMock1')||'{}');
+    Object.values(o.cur||{}).forEach(c=>{
+      if(!c)return;
+      if(c.ans)Object.values(c.ans).forEach(v=>{if(v!==''&&v!=null)mDone++});
+      if(c.flag)Object.values(c.flag).forEach(v=>{if(v)mStars++});
+    });
+  }catch(e){}
+  let ppDone=0,ppStars=0;
+  try{
+    const o=JSON.parse(localStorage.getItem(PP_LS)||'{}');
+    ppDone=Object.keys(o.ans||{}).length;
+    ppStars=Object.values(o.star||{}).filter(Boolean).length;
+  }catch(e){}
+  const sid=getSid();
+  const tos=loadTos();
+  return {
+    nick:getNick()||'ผู้ใช้',
+    sidShort:sid?sid.slice(0,8):'legacy',
+    firstSeen:getOrSetFirstSeen(now),
+    lastSeen:now,
+    tosVersion:(tos&&tos.version)||'',
+    tosAcceptedAt:(tos&&tos.acceptedAt)||0,
+    app1:{done:a1Done,stars:a1Stars},
+    mock:{done:mDone,stars:mStars},
+    pp:{done:ppDone,stars:ppStars},
+    device:detectDevice(),
+    lastAction:action||'open'
+  };
+}
+
+async function encryptHybridAdmin(plainJson){
+  const pub=await getAdminPubKey();
+  const aesRaw=crypto.getRandomValues(new Uint8Array(32));
+  const aesKey=await crypto.subtle.importKey('raw',aesRaw,'AES-GCM',false,['encrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ctBuf=await crypto.subtle.encrypt({name:'AES-GCM',iv},aesKey,new TextEncoder().encode(plainJson));
+  const encKeyBuf=await crypto.subtle.encrypt({name:'RSA-OAEP'},pub,aesRaw);
+  return 'hyb:v1:'+bytesToB64(new Uint8Array(encKeyBuf))+'.'+bytesToB64(iv)+'.'+bytesToB64(new Uint8Array(ctBuf));
+}
+
+function reportAdminPresence(action){
+  try{
+    if(!hasSession()||!navigator.onLine)return;
+    const now=Date.now();
+    if(action==='open'){
+      if(now-_adminLastOpenTs<15000||now-_adminLastAnyTs<15000)return;
+      _adminLastOpenTs=now;
+    }
+    _adminLastAnyTs=now;
+    (async()=>{
+      try{
+        const uid=await nickToUid(getNick());
+        if(!uid||!/^[a-f0-9]{64}$/.test(uid))return;
+        const summary=collectAdminSummary(action,now);
+        const blob=await encryptHybridAdmin(JSON.stringify(summary));
+        if(blob.length>=4000)return;
+        const body=JSON.stringify({fields:{
+          uid:{stringValue:uid},
+          updatedAt:{integerValue:String(now)},
+          blob:{stringValue:blob}
+        }});
+        await fetch(FS_ADMIN_BASE+'/'+uid,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+      }catch(e){}
+    })();
+  }catch(e){}
+}
 
 // ---------- ToS / PDPA ----------
 const TOS_VERSION='1.0';
@@ -3334,6 +3455,7 @@ function openNickGate(canCancel){
     localStorage.setItem(NICK_LS,raw);
     document.body.classList.remove('need-nick');
     route();toast('เปลี่ยนชื่อที่แสดงเป็น "'+raw+'" แล้ว (session เดิม)');
+    reportAdminPresence('rename');
   };
   document.getElementById('nNewSessBtn').onclick=async()=>{
     const raw=readNickInput();if(!raw)return;
@@ -3358,7 +3480,9 @@ function openNickGate(canCancel){
       if(!getSid())setSid(newSid());
       localStorage.setItem(NICK_LS,raw);
       currentUid=await nickToUid(raw);
+      _adminPendingAction='login';
       await syncNow(false,false);
+      if(_adminPendingAction){_adminPendingAction='';reportAdminPresence('login');}
       document.body.classList.remove('need-nick');
       location.hash='#toc';
       route();

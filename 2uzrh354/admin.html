@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Admin — ผู้ใช้งานแอปติวนายสิบตำรวจ</title>
+<style>
+:root{
+  --bg:#f4f2ec;--card:#fffdf8;--ink:#1b2230;--muted:#606b7d;--line:#dcd7cb;
+  --pri:#1b3a6b;--pri-h:#132b52;--pri-soft:#e8effa;
+  --ok:#166534;--ok-bg:#dcfce7;--warn:#9a3412;--warn-bg:#ffedd5;--err:#b91c1c;--err-bg:#fee2e2;
+  --c1:#1d4ed8;--c1-bg:#eff6ff;--c2:#b45309;--c2-bg:#fffbeb;--c3:#047857;--c3-bg:#ecfdf5;
+  --r:14px;--sh:0 2px 10px rgba(27,34,48,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Thai","Noto Sans Thai","Sarabun","Segoe UI",Roboto,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit}
+
+/* Login View */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:410px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 24px;box-shadow:0 12px 32px rgba(27,34,48,.09)}
+.login-badge{display:inline-flex;align-items:center;gap:6px;background:var(--pri-soft);color:var(--pri);font-weight:700;font-size:.78rem;padding:4px 10px;border-radius:99px;margin-bottom:10px}
+.login-card h1{margin:0 0 6px;font-size:1.35rem;color:var(--pri)}
+.login-card p.sub{margin:0 0 18px;font-size:.88rem;color:var(--muted)}
+.pw-row{position:relative;display:flex;align-items:center;margin-bottom:12px}
+.pw-row input{width:100%;padding:12px 46px 12px 14px;border:1.5px solid var(--line);border-radius:11px;font-size:1rem;background:#fff;color:var(--ink);outline:none;transition:border-color .15s}
+.pw-row input:focus{border-color:var(--pri)}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;padding:8px;font-size:1.05rem;color:var(--muted);border-radius:8px}
+.pw-eye:hover{background:rgba(0,0,0,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 15px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;font-size:.9rem;cursor:pointer;transition:background .15s,border-color .15s,transform .05s;white-space:nowrap}
+.btn:hover{background:#f7f5f0}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:var(--pri-h)}
+.btn.pri:disabled{opacity:.65;cursor:wait}
+.btn.danger{color:var(--err);border-color:#f5c2c2}
+.btn.danger:hover{background:var(--err-bg)}
+.btn.full{width:100%;padding:12px 16px;font-size:.98rem}
+.err-box{display:none;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--err-bg);color:var(--err);font-size:.86rem;font-weight:600}
+.err-box.on{display:block}
+.login-foot{margin-top:16px;font-size:.76rem;color:var(--muted);line-height:1.45;border-top:1px solid var(--line);padding-top:12px}
+
+/* Dashboard View */
+.dash{display:none;max-width:1240px;margin:0 auto;padding:16px 16px 40px}
+.dash.on{display:block}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--sh)}
+.tb-left h1{margin:0;font-size:1.2rem;color:var(--pri);display:flex;align-items:center;gap:8px}
+.tb-meta{font-size:.8rem;color:var(--muted);margin-top:2px}
+.tb-acts{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Summary cards */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--sh)}
+.stat .lbl{font-size:.8rem;color:var(--muted);font-weight:600}
+.stat .val{font-size:1.65rem;font-weight:800;color:var(--pri);margin:4px 0 2px;letter-spacing:-.02em}
+.stat .sub{font-size:.76rem;color:var(--muted)}
+
+/* Controls */
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.search{flex:1 1 240px;min-width:180px;padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:.92rem;outline:none}
+.search:focus{border-color:var(--pri)}
+.sort-sel{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:.9rem;color:var(--ink);cursor:pointer}
+.count-pill{font-size:.82rem;color:var(--muted);background:var(--card);border:1px solid var(--line);padding:8px 12px;border-radius:99px;font-weight:600}
+
+/* Table (Desktop) */
+.tbl-wrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+thead th{text-align:left;padding:11px 12px;background:#f0ede5;color:#394356;font-weight:700;font-size:.78rem;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:11px 12px;border-bottom:1px solid #ece8de;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#faf8f2}
+.nick-cell{font-weight:700;color:var(--ink);font-size:.92rem}
+.sid-tag{display:inline-block;margin-top:2px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem;color:var(--muted);background:#efede6;padding:1px 6px;border-radius:5px}
+.time-main{font-weight:600;white-space:nowrap}
+.time-rel{font-size:.75rem;color:var(--muted);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;font-size:.76rem;font-weight:700;white-space:nowrap}
+.pill.c1{background:var(--c1-bg);color:var(--c1)}
+.pill.c2{background:var(--c2-bg);color:var(--c2)}
+.pill.c3{background:var(--c3-bg);color:var(--c3)}
+.pill.tot{background:var(--pri-soft);color:var(--pri)}
+.pill.dev{background:#f1f5f9;color:#334155}
+.pill.tos-ok{background:var(--ok-bg);color:var(--ok)}
+.pill.tos-no{background:var(--warn-bg);color:var(--warn)}
+.pill.act{background:#f5f3ff;color:#5b21b6}
+.star-txt{font-size:.74rem;color:#b45309;margin-left:3px;font-weight:600}
+
+/* Cards (Mobile) */
+.cards{display:none;flex-direction:column;gap:10px}
+.ucard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
+.uc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
+.uc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.uc-app{padding:7px 8px;border-radius:9px;text-align:center}
+.uc-app.c1{background:var(--c1-bg);color:var(--c1)}
+.uc-app.c2{background:var(--c2-bg);color:var(--c2)}
+.uc-app.c3{background:var(--c3-bg);color:var(--c3)}
+.uc-app .k{font-size:.7rem;font-weight:700;opacity:.85}
+.uc-app .v{font-size:.92rem;font-weight:800}
+.uc-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.76rem;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid #ece8de}
+
+.empty{text-align:center;padding:38px 16px;color:var(--muted);font-size:.92rem}
+.foot-note{margin-top:16px;padding:12px 14px;background:var(--card);border:1px dashed var(--line);border-radius:12px;font-size:.8rem;color:var(--muted);line-height:1.55}
+
+@media (max-width:900px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:767px){
+  .dash{padding:12px 12px 32px}
+  .topbar{padding:12px}
+  .tb-left h1{font-size:1.06rem}
+  .tb-acts{width:100%}
+  .tb-acts .btn{flex:1;padding:9px 10px;font-size:.84rem}
+  .stat .val{font-size:1.4rem}
+  .tbl-wrap{display:none}
+  .cards{display:flex}
+}
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login-wrap">
+  <div class="login-card">
+    <div class="login-badge">🔒 Zero-Knowledge Admin</div>
+    <h1>หน้า Admin แอปติวนายสิบตำรวจ</h1>
+    <p class="sub">ป้อนรหัสผ่าน Admin เพื่อถอดรหัสและดูรายชื่อผู้ใช้งาน (ถอดรหัสในเครื่องเท่านั้น)</p>
+    <form id="loginForm" autocomplete="off">
+      <div class="pw-row">
+        <input id="pwInput" type="password" placeholder="รหัสผ่าน Admin" autocomplete="current-password" required autofocus>
+        <button type="button" id="pwEye" class="pw-eye" aria-label="แสดงหรือซ่อนรหัสผ่าน">👁️</button>
+      </div>
+      <button type="submit" id="loginBtn" class="btn pri full">เข้าสู่ระบบ</button>
+      <div id="loginErr" class="err-box" role="alert"></div>
+    </form>
+    <div class="login-foot">
+      รหัสผ่านไม่ถูกส่งออกนอกเบราว์เซอร์และไม่ถูกเก็บไว้ในโค้ด ใช้ PBKDF2-SHA256 (200,000 รอบ) + AES-256-GCM ปลดล็อกกุญแจ RSA-OAEP 2048-bit
+    </div>
+  </div>
+</div>
+
+<div id="dashView" class="dash">
+  <div class="topbar">
+    <div class="tb-left">
+      <h1>🛡️ Admin — ผู้ใช้งานแอปติวนายสิบตำรวจ</h1>
+      <div class="tb-meta" id="lastRefresh">กำลังโหลดข้อมูล...</div>
+    </div>
+    <div class="tb-acts">
+      <button type="button" class="btn pri" id="refreshBtn">🔄 รีเฟรช</button>
+      <button type="button" class="btn" id="csvBtn">📥 ส่งออก CSV</button>
+      <button type="button" class="btn danger" id="logoutBtn">🔒 ล็อกหน้าจอ</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="lbl">👥 ผู้ใช้ทั้งหมด</div><div class="val" id="stTotal">-</div><div class="sub" id="stTotalSub">กำลังคำนวณ...</div></div>
+    <div class="stat"><div class="lbl">⚡ ใช้งาน 24 ชม. ล่าสุด</div><div class="val" id="st24h">-</div><div class="sub">เข้าใช้ภายใน 24 ชั่วโมง</div></div>
+    <div class="stat"><div class="lbl">📅 ใช้งาน 7 วันล่าสุด</div><div class="val" id="st7d">-</div><div class="sub">เข้าใช้ภายใน 7 วัน</div></div>
+    <div class="stat"><div class="lbl">📝 ทำข้อสอบรวมทุกแอป</div><div class="val" id="stDone">-</div><div class="sub" id="stStarsSub">ติดดาวรวม - ข้อ</div></div>
+  </div>
+
+  <div class="controls">
+    <input type="search" id="searchInput" class="search" placeholder="🔍 ค้นหาชื่อเล่น, รหัสย่อ หรืออุปกรณ์...">
+    <select id="sortSelect" class="sort-sel" aria-label="เรียงลำดับ">
+      <option value="lastSeen">เรียงตาม: เข้าใช้ล่าสุด</option>
+      <option value="totalDone">เรียงตาม: ทำข้อสอบมากสุด</option>
+      <option value="firstSeen">เรียงตาม: เข้าใช้ครั้งแรก</option>
+      <option value="nick">เรียงตาม: ชื่อเล่น (ก–ฮ)</option>
+    </select>
+    <span class="count-pill" id="countPill">0 รายการ</span>
+  </div>
+
+  <div id="dashErr" class="err-box" style="margin-bottom:12px" role="alert"></div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ชื่อเล่น / Session</th>
+          <th>เข้าใช้ล่าสุด (เวลาไทย)</th>
+          <th>เข้าใช้ครั้งแรก</th>
+          <th>แอป 1 (iTest)</th>
+          <th>แอป 2 (คณิต)</th>
+          <th>แอป 3 (สาย ปป.)</th>
+          <th>รวมทั้งหมด</th>
+          <th>อุปกรณ์</th>
+          <th>ToS</th>
+          <th>กิจกรรมล่าสุด</th>
+        </tr>
+      </thead>
+      <tbody id="tblBody"><tr><td colspan="10" class="empty">กำลังโหลดและถอดรหัสข้อมูล...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div id="cardsWrap" class="cards"></div>
+
+  <div class="foot-note">
+    <strong>หมายเหตุ:</strong> ผู้ใช้ที่เข้ามาก่อนเปิดระบบนี้จะปรากฏในตารางทันทีเมื่อเปิดแอปหรือซิงก์ข้อมูลครั้งถัดไป<br>
+    ข้อมูลทุกแถวถูกเข้ารหัสแบบ End-to-End (Hybrid RSA-OAEP 2048-bit + AES-256-GCM) บน Firestore โปรเจกต์ <code>research-thai-rtaf</code> และถอดรหัสเฉพาะบนเบราว์เซอร์นี้เท่านั้น
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+const ENC_PRIV = {"v":1,"iter":200000,"salt":"bJDGI0LceIWTZIKGL4EtHg==","iv":"rFKb+fmCh0R3x7rG","ct":"vYwSDo0UVHQnD7y58dXlFYZvCt4W29TSDr9CwF50thr4ksYZLdMkq+XXMo3E6IOYy/3T2JAJoQS1USvMssbJrF8drOHMlSpMBkTwfY0uG8+lPCwsQ9/BLgiR8ul4Z7tlAt80B/XJCppmEm5fm4D56V/8QT289K6PxmWXiiGh+Ys6y7Me+mKxLuUAGuF1JBkW8+0Nk4Sw3nKCMc4+e4JrCm30srGWIvq5oYIbY/r5te1tX3hhfu15sfIIZkO8W+F2lswPiSrxm4QBLaBlT5zc6dOo0zu9/djZB/675ug3FcDKje72PqfVNqGdfMh7yjNYpXt6+8D6MSktJX05qyMlXTAZhRwio4v2LjSE9yXwR+tIAg5q3gJFH33y2TcdvkAZ/vqMtYWkqwsLcAs2KbHm4PuJ2bd6YAGX0H0GFHo6MncKRt0q2Fu0O39CSQKgN0MTMESbkxg05vfQPwdTDlAQfxpI18ncDXZu7j0lh2DncNJqbn0KkvJzLuBQNsQ7S7s5BW6Rh5VLR+CjkFpcSuMcQIAYkWTHcmr1ZTX8Zy9hbhzknSyTNz/R4KFG5LSuxKHWUGdj4XZndyrat4GJz22vU2HvdribhytC0IfCmdrHgCCWv+FzqpDfGQ69/uOYVzFoAGCguzcu6ZIp9M4ptrOB6sIqrW7bZ1ub9cuS6SY3vhiySXw5MXRUWaFsUXNjXcaiW68oyDYII10W5N5OaiITtHl2jKO8ekpG1Hxsm0khlNobsAWK+DR9ssb4Ng1fH3kaHafmgnikafy49iJr3LDT6VhfbKGCs0o+nvy1N9nqgmqTI8xSGrfVNm/tPdLwypJk3DsFt9L+Zu3/UW1m1xPb3JCH7QJsj/kmzWNfFd6PWo6mpxCCxFRC5MxfRzpGSoPfOuNucq4GPTmg15s6CNgQKGEnG0sOaL1Y5S/vhQev4UxPW3BmNub1tma/MrCXiPlGHLqI8pbRZOng6NI9eryaJExTN0T7RMVGexJwa6MOTT40YOZ6vSCMJjEDT7sjX0q3jMIv2DXsrJz6wGaUUQxkj9ntRNKHx9jxiUSz18GZb0k0hkEQ4h1SrwR7yZWIt780WgRcecI6U5Jx3Sk2LcSanPaXMSyyo5LYGXOfxx6x3zsoFWqej+DvUYBTscBVb8HTXHTT0Rrywu/ErXU9NYjSM0HEXq7K68y1flMmpJenCKAgXDc2Hu6aG1yMJEPJXmDurOytJPQVxYIDcLkYXdo3Cc6eUu0bpzQeVQV6QnfqcaQkRR5yTNgJ4XsmFD12fl4k0fMfyvN9NawRGJkIMjcCYzKEMH3tdiZCpgDCCyZthidsxSEzPegc4rhrVSwzDUEeni3SmSQ/J5GnULw7sIyNLCBG8tqwtljseNO6ze/OB47Gbx0OHUE/K//hLrp+bS2AJSe7ULY6Ein2gTyAiaHwYK2mnVao2SJDVvtt56CZlZykparwy360Gy9Lrn2gLAUnkHyBkMJF75FUa9wpBoy7X3oUFxdfR6OLW3InbcDj5wPod1NN1Ga5PTmEzRPmbVDEOyRj1PENN0prT5Rd+5SOres2fG9yUDfG8piZhpsJVkIh9fB0Ri6QawxvNTF5FjWzbQPiFdj20y/ofyh3zlMBpWDAS0Xos28ic9DkR2Uc"};
+const FS_ADMIN_URL = 'https://firestore.googleapis.com/v1/projects/research-thai-rtaf/databases/(default)/documents/nst_admin_users';
+const SESS_KEY = 'nstAdminUnlockedPkcs8';
+
+let adminPrivKey = null;
+let allUsers = [];
+let failedDocs = 0;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function b64ToBytes(b64){
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function bytesToB64(bytes){
+  let bin = '';
+  const CHUNK = 0x8000;
+  for(let i = 0; i < bytes.length; i += CHUNK){
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+}
+
+const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function fmtThaiTime(ms){
+  if(!ms || !isFinite(ms)) return '-';
+  // Convert to UTC+7 explicitly so it's always Asia/Bangkok regardless of browser TZ
+  const d = new Date(Number(ms) + 7 * 3600 * 1000);
+  const dd = d.getUTCDate();
+  const mm = TH_MONTHS[d.getUTCMonth()];
+  const yy = String(d.getUTCFullYear() + 543).slice(-2);
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mi = String(d.getUTCMinutes()).padStart(2, '0');
+  return dd + ' ' + mm + ' ' + yy + ' ' + hh + ':' + mi;
+}
+
+function fmtRelative(ms){
+  if(!ms || !isFinite(ms)) return '';
+  const diff = Math.max(0, Date.now() - Number(ms));
+  const sec = Math.floor(diff / 1000);
+  if(sec < 45) return 'เมื่อสักครู่';
+  const min = Math.floor(sec / 60);
+  if(min < 60) return min + ' นาทีที่แล้ว';
+  const hr = Math.floor(min / 60);
+  if(hr < 24) return hr + ' ชม.ที่แล้ว';
+  const day = Math.floor(hr / 24);
+  if(day < 30) return day + ' วันที่แล้ว';
+  const mo = Math.floor(day / 30);
+  return mo + ' เดือนที่แล้ว';
+}
+
+const ACTION_LABELS = {
+  login: 'เข้าสู่ระบบ',
+  pair: 'เชื่อม QR',
+  sync: 'ซิงก์ข้อมูล',
+  rename: 'เปลี่ยนชื่อ',
+  open: 'เปิดแอป'
+};
+function fmtAction(a){ return ACTION_LABELS[a] || (a || '-'); }
+
+async function unwrapPrivateKey(pass){
+  const baseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const wrapKey = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: b64ToBytes(ENC_PRIV.salt), iterations: ENC_PRIV.iter, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt']
+  );
+  const pkcs8Buf = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: b64ToBytes(ENC_PRIV.iv) },
+    wrapKey,
+    b64ToBytes(ENC_PRIV.ct)
+  );
+  const key = await crypto.subtle.importKey('pkcs8', pkcs8Buf, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+  try{ sessionStorage.setItem(SESS_KEY, bytesToB64(new Uint8Array(pkcs8Buf))); }catch(e){}
+  return key;
+}
+
+async function restoreSessionKey(){
+  try{
+    const b64 = sessionStorage.getItem(SESS_KEY);
+    if(!b64) return null;
+    return await crypto.subtle.importKey('pkcs8', b64ToBytes(b64), { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+  }catch(e){
+    try{ sessionStorage.removeItem(SESS_KEY); }catch(e2){}
+    return null;
+  }
+}
+
+async function decryptBlob(blob){
+  if(typeof blob !== 'string' || !blob.startsWith('hyb:v1:')) throw new Error('invalid blob');
+  const parts = blob.slice(7).split('.');
+  if(parts.length !== 3) throw new Error('invalid parts');
+  const aesRaw = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, adminPrivKey, b64ToBytes(parts[0]));
+  const aesKey = await crypto.subtle.importKey('raw', aesRaw, 'AES-GCM', false, ['decrypt']);
+  const ptBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(parts[1]) }, aesKey, b64ToBytes(parts[2]));
+  return JSON.parse(new TextDecoder().decode(ptBuf));
+}
+
+async function fetchAllDocs(){
+  const docs = [];
+  let pageToken = '';
+  for(let guard = 0; guard < 100; guard++){
+    const url = FS_ADMIN_URL + '?pageSize=300' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+    const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+    if(!res.ok) throw new Error('โหลด Firestore ไม่สำเร็จ (HTTP ' + res.status + ')');
+    const data = await res.json();
+    if(Array.isArray(data.documents)) docs.push(...data.documents);
+    if(!data.nextPageToken) break;
+    pageToken = data.nextPageToken;
+  }
+  return docs;
+}
+
+async function loadDashboard(){
+  $('dashErr').classList.remove('on');
+  $('refreshBtn').disabled = true;
+  $('refreshBtn').textContent = '⏳ กำลังโหลด...';
+  try{
+    const docs = await fetchAllDocs();
+    const list = [];
+    failedDocs = 0;
+    for(const doc of docs){
+      try{
+        const f = doc.fields || {};
+        const blob = f.blob && f.blob.stringValue;
+        const uid = (f.uid && f.uid.stringValue) || (doc.name || '').split('/').pop() || '';
+        const updatedAt = Number(f.updatedAt && f.updatedAt.integerValue) || 0;
+        const d = await decryptBlob(blob);
+        const a1 = { done: Number(d.app1 && d.app1.done) || 0, stars: Number(d.app1 && d.app1.stars) || 0 };
+        const mk = { done: Number(d.mock && d.mock.done) || 0, stars: Number(d.mock && d.mock.stars) || 0 };
+        const pp = { done: Number(d.pp && d.pp.done) || 0, stars: Number(d.pp && d.pp.stars) || 0 };
+        list.push({
+          uid,
+          nick: String(d.nick || 'ผู้ใช้'),
+          sidShort: String(d.sidShort || 'legacy'),
+          firstSeen: Number(d.firstSeen) || updatedAt,
+          lastSeen: Number(d.lastSeen) || updatedAt,
+          tosVersion: String(d.tosVersion || ''),
+          tosAcceptedAt: Number(d.tosAcceptedAt) || 0,
+          app1: a1,
+          mock: mk,
+          pp: pp,
+          totalDone: a1.done + mk.done + pp.done,
+          totalStars: a1.stars + mk.stars + pp.stars,
+          device: String(d.device || 'Other'),
+          lastAction: String(d.lastAction || '')
+        });
+      }catch(e){
+        failedDocs++;
+      }
+    }
+    allUsers = list;
+    $('lastRefresh').textContent = 'อัปเดตล่าสุด: ' + fmtThaiTime(Date.now()) + ' น. (UTC+7)' + (failedDocs ? ' • ถอดรหัสไม่ได้ ' + failedDocs + ' รายการ' : '');
+    renderStats();
+    renderList();
+  }catch(e){
+    $('dashErr').textContent = (e && e.message) || 'เกิดข้อผิดพลาดในการโหลดข้อมูล';
+    $('dashErr').classList.add('on');
+  }finally{
+    $('refreshBtn').disabled = false;
+    $('refreshBtn').textContent = '🔄 รีเฟรช';
+  }
+}
+
+function renderStats(){
+  const now = Date.now();
+  const h24 = 24 * 3600 * 1000;
+  const d7 = 7 * h24;
+  let c24 = 0, c7 = 0, sumDone = 0, sumStars = 0;
+  for(const u of allUsers){
+    if(now - u.lastSeen <= h24) c24++;
+    if(now - u.lastSeen <= d7) c7++;
+    sumDone += u.totalDone;
+    sumStars += u.totalStars;
+  }
+  $('stTotal').textContent = allUsers.length.toLocaleString('th-TH');
+  $('stTotalSub').textContent = 'มีประวัติทำข้อสอบ ' + allUsers.filter(u => u.totalDone > 0).length.toLocaleString('th-TH') + ' คน';
+  $('st24h').textContent = c24.toLocaleString('th-TH');
+  $('st7d').textContent = c7.toLocaleString('th-TH');
+  $('stDone').textContent = sumDone.toLocaleString('th-TH');
+  $('stStarsSub').textContent = 'ติดดาวรวม ' + sumStars.toLocaleString('th-TH') + ' ข้อ';
+}
+
+function getFilteredSorted(){
+  const q = ($('searchInput').value || '').trim().toLowerCase();
+  const sortBy = $('sortSelect').value;
+  let rows = allUsers;
+  if(q){
+    rows = rows.filter(u =>
+      u.nick.toLowerCase().includes(q) ||
+      u.sidShort.toLowerCase().includes(q) ||
+      u.device.toLowerCase().includes(q) ||
+      fmtAction(u.lastAction).toLowerCase().includes(q)
+    );
+  }
+  const out = rows.slice();
+  if(sortBy === 'lastSeen') out.sort((a,b) => b.lastSeen - a.lastSeen);
+  else if(sortBy === 'totalDone') out.sort((a,b) => (b.totalDone - a.totalDone) || (b.lastSeen - a.lastSeen));
+  else if(sortBy === 'firstSeen') out.sort((a,b) => a.firstSeen - b.firstSeen);
+  else if(sortBy === 'nick') out.sort((a,b) => a.nick.localeCompare(b.nick, 'th'));
+  return out;
+}
+
+function appPill(cls, a){
+  return '<span class="pill ' + cls + '">' + a.done.toLocaleString('th-TH') + ' ข้อ</span>' +
+    (a.stars ? '<span class="star-txt">★' + a.stars + '</span>' : '');
+}
+
+function renderList(){
+  const rows = getFilteredSorted();
+  $('countPill').textContent = rows.length === allUsers.length
+    ? rows.length + ' รายการ'
+    : 'แสดง ' + rows.length + ' / ' + allUsers.length + ' รายการ';
+
+  if(!rows.length){
+    $('tblBody').innerHTML = '<tr><td colspan="10" class="empty">ไม่พบข้อมูลผู้ใช้งานที่ตรงกับเงื่อนไข</td></tr>';
+    $('cardsWrap').innerHTML = '<div class="ucard empty">ไม่พบข้อมูลผู้ใช้งานที่ตรงกับเงื่อนไข</div>';
+    return;
+  }
+
+  $('tblBody').innerHTML = rows.map(u => '<tr>' +
+    '<td><div class="nick-cell">' + esc(u.nick) + '</div><span class="sid-tag">#' + esc(u.sidShort) + '</span></td>' +
+    '<td><div class="time-main">' + esc(fmtThaiTime(u.lastSeen)) + '</div><div class="time-rel">' + esc(fmtRelative(u.lastSeen)) + '</div></td>' +
+    '<td><div class="time-main">' + esc(fmtThaiTime(u.firstSeen)) + '</div></td>' +
+    '<td>' + appPill('c1', u.app1) + '</td>' +
+    '<td>' + appPill('c2', u.mock) + '</td>' +
+    '<td>' + appPill('c3', u.pp) + '</td>' +
+    '<td><span class="pill tot">' + u.totalDone.toLocaleString('th-TH') + ' ข้อ</span>' + (u.totalStars ? '<span class="star-txt">★' + u.totalStars + '</span>' : '') + '</td>' +
+    '<td><span class="pill dev">' + esc(u.device) + '</span></td>' +
+    '<td>' + (u.tosVersion ? '<span class="pill tos-ok">✓ v' + esc(u.tosVersion) + '</span>' : '<span class="pill tos-no">-</span>') + '</td>' +
+    '<td><span class="pill act">' + esc(fmtAction(u.lastAction)) + '</span></td>' +
+  '</tr>').join('');
+
+  $('cardsWrap').innerHTML = rows.map(u => '<div class="ucard">' +
+    '<div class="uc-top">' +
+      '<div><div class="nick-cell">' + esc(u.nick) + '</div><span class="sid-tag">#' + esc(u.sidShort) + '</span></div>' +
+      '<div style="text-align:right"><div class="time-main" style="font-size:.82rem">' + esc(fmtThaiTime(u.lastSeen)) + '</div><div class="time-rel">' + esc(fmtRelative(u.lastSeen)) + '</div></div>' +
+    '</div>' +
+    '<div class="uc-grid">' +
+      '<div class="uc-app c1"><div class="k">แอป 1 iTest</div><div class="v">' + u.app1.done + (u.app1.stars ? ' ★' + u.app1.stars : '') + '</div></div>' +
+      '<div class="uc-app c2"><div class="k">แอป 2 คณิต</div><div class="v">' + u.mock.done + (u.mock.stars ? ' ★' + u.mock.stars : '') + '</div></div>' +
+      '<div class="uc-app c3"><div class="k">แอป 3 ปป.</div><div class="v">' + u.pp.done + (u.pp.stars ? ' ★' + u.pp.stars : '') + '</div></div>' +
+    '</div>' +
+    '<div class="uc-meta">' +
+      '<span class="pill tot">รวม ' + u.totalDone + ' ข้อ' + (u.totalStars ? ' ★' + u.totalStars : '') + '</span>' +
+      '<span class="pill dev">' + esc(u.device) + '</span>' +
+      (u.tosVersion ? '<span class="pill tos-ok">ToS v' + esc(u.tosVersion) + '</span>' : '') +
+      '<span class="pill act">' + esc(fmtAction(u.lastAction)) + '</span>' +
+      '<span>ครั้งแรก: ' + esc(fmtThaiTime(u.firstSeen)) + '</span>' +
+    '</div>' +
+  '</div>').join('');
+}
+
+function exportCsv(){
+  const rows = getFilteredSorted();
+  const headers = ['ชื่อเล่น','รหัสย่อ','เข้าใช้ล่าสุด (เวลาไทย)','เข้าใช้ครั้งแรก (เวลาไทย)','แอป1 (ข้อ)','แอป1 (ดาว)','แอป2 (ข้อ)','แอป2 (ดาว)','แอป3 (ข้อ)','แอป3 (ดาว)','รวม (ข้อ)','รวม (ดาว)','อุปกรณ์','ToS','กิจกรรมล่าสุด'];
+  const csvEsc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [headers.map(csvEsc).join(',')];
+  for(const u of rows){
+    lines.push([
+      u.nick, '#' + u.sidShort, fmtThaiTime(u.lastSeen), fmtThaiTime(u.firstSeen),
+      u.app1.done, u.app1.stars, u.mock.done, u.mock.stars, u.pp.done, u.pp.stars,
+      u.totalDone, u.totalStars, u.device, u.tosVersion ? 'v' + u.tosVersion : '', fmtAction(u.lastAction)
+    ].map(csvEsc).join(','));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date(Date.now() + 7 * 3600 * 1000);
+  const stamp = d.toISOString().slice(0, 10);
+  a.download = 'nst-prep-users-' + stamp + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+function showDashboard(){
+  $('loginView').style.display = 'none';
+  $('dashView').classList.add('on');
+  loadDashboard();
+}
+
+function lockScreen(){
+  adminPrivKey = null;
+  allUsers = [];
+  try{ sessionStorage.removeItem(SESS_KEY); }catch(e){}
+  $('dashView').classList.remove('on');
+  $('loginView').style.display = 'flex';
+  $('pwInput').value = '';
+  $('loginErr').classList.remove('on');
+  $('pwInput').focus();
+}
+
+$('pwEye').onclick = () => {
+  const inp = $('pwInput');
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  $('pwEye').textContent = show ? '🙈' : '👁️';
+  inp.focus();
+};
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const pass = $('pwInput').value;
+  if(!pass) return;
+  $('loginErr').classList.remove('on');
+  $('loginBtn').disabled = true;
+  $('loginBtn').textContent = 'กำลังตรวจสอบและถอดรหัส...';
+  try{
+    adminPrivKey = await unwrapPrivateKey(pass);
+    $('pwInput').value = '';
+    showDashboard();
+  }catch(err){
+    $('loginErr').textContent = 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง';
+    $('loginErr').classList.add('on');
+    $('pwInput').select();
+  }finally{
+    $('loginBtn').disabled = false;
+    $('loginBtn').textContent = 'เข้าสู่ระบบ';
+  }
+};
+
+$('refreshBtn').onclick = loadDashboard;
+$('csvBtn').onclick = exportCsv;
+$('logoutBtn').onclick = lockScreen;
+$('searchInput').oninput = renderList;
+$('sortSelect').onchange = renderList;
+
+(async () => {
+  const restored = await restoreSessionKey();
+  if(restored){
+    adminPrivKey = restored;
+    showDashboard();
+  }
+})();
+})();
+</script>
+</body>
+</html>
