@@ -350,7 +350,7 @@ body.dark #gate input[type=password]{background:#2a2b30;color:#eee;border-color:
 #nickGate{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:#efece4;padding:20px}
 body.dark #nickGate{background:#111214}
 body.need-nick:not(.locked){overflow:hidden}
-body.need-nick:not(.locked)>:not(#nickGate):not(#gate){visibility:hidden}
+body.need-nick:not(.locked)>:not(#nickGate):not(#gate):not(#tosModal){visibility:hidden}
 body.need-nick:not(.locked) #nickGate{display:flex}
 #nickGate .gbox{background:#fffdf8;border:1px solid #bbb;box-shadow:0 4px 16px rgba(0,0,0,.15);border-radius:14px;max-width:390px;width:100%;padding:26px 22px;text-align:center;font-family:Taviraj,serif;color:#111}
 body.dark #nickGate .gbox{background:#1d1e22;border-color:#444;color:#eee}
@@ -389,6 +389,30 @@ body.dark #syncFloat{background:#1e2228;color:#eee;border-color:#3b4252}
 #syncFloat.on{opacity:1;transform:translateX(-50%) translateY(0)}
 #syncFloat .sf-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;font-weight:600}
 #syncFloat .sf-pct{font-variant-numeric:tabular-nums;opacity:.85;font-size:.9em}
+#nickGate .tos-wrap{display:flex;align-items:flex-start;gap:9px;text-align:left;margin:14px 0 2px;padding:10px 12px;border:1px solid #cfc9bb;border-radius:10px;background:rgba(0,0,0,.025);font-size:.9rem;line-height:1.45;cursor:pointer}
+body.dark #nickGate .tos-wrap{border-color:#4a4b52;background:rgba(255,255,255,.04)}
+#nickGate .tos-wrap.bad{border-color:#c62828;background:rgba(198,40,40,.07)}
+#nickGate .tos-wrap input[type=checkbox]{width:20px;height:20px;margin:1px 0 0;flex:0 0 auto;accent-color:#1f6b35;cursor:pointer}
+#nickGate .tos-wrap a,.tos-linkbtn{color:#1d5e2e;text-decoration:underline;font-weight:700;cursor:pointer;background:none;border:0;padding:0;font:inherit}
+body.dark #nickGate .tos-wrap a{color:#7fd39a}
+#nickGate .tos-wrap[hidden]{display:none}
+#tosModal{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px}
+#tosModal.on{display:flex}
+#tosModal .tbox{background:#fffdf8;color:#111;border:1px solid #bbb;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:460px;width:100%;max-height:88vh;overflow:auto;padding:22px 20px;font-family:Taviraj,serif;-webkit-overflow-scrolling:touch}
+body.dark #tosModal .tbox{background:#1d1e22;color:#eee;border-color:#444}
+#tosModal h2{font-size:1.15rem;margin:0 0 4px}
+#tosModal .tver{font-size:.82rem;opacity:.7;margin:0 0 10px}
+#tosModal ol{margin:0 0 10px;padding-left:1.3em}
+#tosModal li{margin:0 0 8px;line-height:1.5;font-size:.95rem}
+#tosModal .tacc{font-size:.88rem;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.04);margin:6px 0 12px}
+body.dark #tosModal .tacc{background:rgba(255,255,255,.06)}
+#tosModal .tbtn{display:block;width:100%;font-size:1rem;padding:11px;border-radius:10px;border:1px solid #1d5e2e;background:#1f6b35;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;margin-top:8px}
+#tosModal .tbtn.sec{background:transparent;color:inherit;border-color:#999}
+#tosModal .terr{color:#b00020;font-size:.88rem;min-height:1.2em;margin-top:6px;text-align:center}
+body.dark #tosModal .terr{color:#ff8a80}
+.toc-legal{text-align:center;margin:18px 0 4px;font-size:.8em;color:var(--muted)}
+.toc-legal a{color:var(--muted);text-decoration:underline;cursor:pointer}
+
 
 </style>
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gTitle"><form class="gbox" id="gForm" autocomplete="off">
@@ -410,12 +434,26 @@ if(!ok)setTimeout(function(){var p=document.getElementById('gPin');p&&p.focus()}
 <h1 id="nTitle">👤 ใส่ชื่อเล่นของคุณ</h1>
 <p>เพื่อจำและซิงก์ความคืบหน้าทั้ง 3 แอปข้ามเครื่อง</p>
 <input type="text" id="nInput" maxlength="40" placeholder="เช่น เหลิม, ต้น, ฟ้า" aria-label="ชื่อเล่น" autocomplete="off">
+<label class="tos-wrap" id="tosWrap"><input type="checkbox" id="tosChk" aria-describedby="nErr"><span>ยอมรับ <a href="#" class="tosLink" id="tosLinkNick">เงื่อนไขการใช้งาน และ นโยบายความเป็นส่วนตัว (PDPA)</a></span></label>
 <button type="submit" id="nSubmit">เริ่มใช้งาน</button>
 <button type="button" class="gcancel" id="nCancel">ยกเลิก</button>
 <div class="gerr" id="nErr" role="alert"></div>
 <div class="ghint">ใช้ชื่อเล่นเดิมบนเครื่องอื่นเพื่อดึงความคืบหน้ากลับมาได้ทันที</div>
 </form></div>
 <script>(function(){try{if(!(localStorage.getItem('nstPrepNick')||'').trim())document.body.classList.add('need-nick')}catch(e){}})();</script>
+<div id="tosModal" role="dialog" aria-modal="true" aria-labelledby="tosTitle"><div class="tbox">
+<h2 id="tosTitle">เงื่อนไขการใช้งาน และ นโยบายความเป็นส่วนตัว (PDPA)</h2>
+<p class="tver" id="tosVer"></p>
+<ol>
+<li><b>การใช้งาน:</b> ใช้เพื่อฝึกทำข้อสอบส่วนตัวเท่านั้น ห้ามนำไปจำหน่ายหรือเผยแพร่ต่อ</li>
+<li><b>ข้อมูลที่จัดเก็บ:</b> มีเฉพาะชื่อเล่นและประวัติการทำข้อสอบ ซึ่งถูกเข้ารหัสฝั่งเบราว์เซอร์ (AES-GCM 256-bit) ก่อนส่งเก็บเพื่อซิงก์ข้ามเครื่อง ไม่มีการเก็บข้อมูลส่วนบุคคลอื่น</li>
+<li><b>เฉลย:</b> อ้างอิงตามไฟล์ต้นฉบับ บางชุดยังไม่มีเฉลยหรืออาจมีข้อคลาดเคลื่อนจากต้นฉบับ</li>
+</ol>
+<div class="tacc" id="tosAccepted">คุณยังไม่ได้กดยอมรับ</div>
+<button type="button" class="tbtn" id="tosAcceptBtn">ยอมรับเงื่อนไขเวอร์ชันใหม่</button>
+<button type="button" class="tbtn sec" id="tosCloseBtn">ปิด</button>
+<div class="terr" id="tosErr" role="alert"></div>
+</div></div>
 
 <header class="topwrap"><div class="top" id="top"></div><div class="tools" id="tools" role="toolbar" aria-label="ตั้งค่าการแสดงผล"></div></header><main id="main"></main>
 <div class="sheet" id="sheet"></div><div class="toast" id="toast"></div><div id="zoom"></div>
@@ -970,8 +1008,9 @@ V.toc=function(){
         '<div class="ac-sub">เสมือนจริง ปป. 67–68 (5 ชุด) + PreTest 2566 (10 ชุด) + ตะลุยโจทย์แยก 6 วิชา (6 ชุด) พร้อมผลวิเคราะห์ความซ้ำ</div>'+
         '<div class="ac-meta"><span class="ac-pill">21 ชุด • 3,124 ข้อ</span><span class="ac-pill">เฉลยต้นฉบับ 99.9%</span><span class="ac-pill">วิเคราะห์ข้อสอบในตัว</span>'+(ppDone?'<span class="ac-pill">ตอบแล้ว '+ppDone+' ข้อ</span>':'')+'</div>'+
         '<div class="ac-cta">เข้าแอปที่ 3 →</div></a>'+
-    '</div></div>';
+    '</div><div class="toc-legal"><a href="#" id="tocTosLink">เงื่อนไขการใช้งาน / ความเป็นส่วนตัว (v'+TOS_VERSION+')</a></div></div>';
   bindSyncBar();
+  bindTosLinks();
 };
 
 function renderPPHome(d){
@@ -1617,6 +1656,58 @@ async function syncNow(showToast, forceCloudReplace){
   }
 }
 
+
+// ---------- ToS / PDPA ----------
+const TOS_VERSION='1.0';
+const TOS_LS='nstPrepTos';
+function loadTos(){try{return JSON.parse(localStorage.getItem(TOS_LS)||sessionStorage.getItem(TOS_LS)||'null')}catch(e){return null}}
+function tosOk(){const t=loadTos();return !!(t&&t.version===TOS_VERSION)}
+function saveTos(){
+  const v=JSON.stringify({version:TOS_VERSION,acceptedAt:Date.now()});
+  try{localStorage.setItem(TOS_LS,v)}catch(e){}
+  try{sessionStorage.setItem(TOS_LS,v)}catch(e){}
+}
+function fmtTosTime(ms){
+  try{return new Date(ms).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})+' (เวลาไทย)'}catch(e){return new Date(ms).toString()}
+}
+let tosMode='view';
+function openTosModal(mode){
+  tosMode=mode||'view';
+  const m=document.getElementById('tosModal');
+  document.getElementById('tosVer').textContent='เวอร์ชัน '+TOS_VERSION+(tosMode==='reconsent'?' • มีการปรับปรุง กรุณากดยอมรับเวอร์ชันนี้ก่อนใช้งานต่อ':'');
+  const t=loadTos();
+  document.getElementById('tosAccepted').textContent=t&&t.acceptedAt?('กดยอมรับแล้ว: เวอร์ชัน '+t.version+' • '+fmtTosTime(t.acceptedAt)+(t.version!==TOS_VERSION?' (เป็นเวอร์ชันก่อนหน้า)':'')):'คุณยังไม่ได้กดยอมรับ';
+  const acc=document.getElementById('tosAcceptBtn'), cls=document.getElementById('tosCloseBtn');
+  acc.style.display=tosMode==='reconsent'?'block':'none';
+  cls.style.display=tosMode==='reconsent'?'none':'block';
+  cls.textContent=tosMode==='nick'?'กลับไปหน้าป้อนชื่อเล่น':'ปิด';
+  document.getElementById('tosErr').textContent='';
+  m.classList.add('on');
+}
+function closeTosModal(){if(tosMode==='reconsent')return;document.getElementById('tosModal').classList.remove('on')}
+function bindTosLinks(){
+  const a=document.getElementById('tocTosLink');
+  if(a)a.onclick=e=>{e.preventDefault();openTosModal('view')};
+}
+(function initTos(){
+  const m=document.getElementById('tosModal');
+  document.getElementById('tosCloseBtn').onclick=closeTosModal;
+  document.getElementById('tosAcceptBtn').onclick=()=>{
+    saveTos();
+    m.classList.remove('on');
+    if(getNick())syncNow(false,false);
+  };
+  m.onclick=e=>{if(e.target===m)closeTosModal()};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&m.classList.contains('on'))closeTosModal()});
+  document.querySelectorAll('#nickGate .tosLink').forEach(a=>{a.onclick=e=>{e.preventDefault();e.stopPropagation();openTosModal('nick')}});
+  const chk=document.getElementById('tosChk');
+  if(chk)chk.onchange=()=>{if(chk.checked){document.getElementById('tosWrap').classList.remove('bad');document.getElementById('nErr').textContent=''}};
+})();
+function checkReconsent(){
+  if(document.body.classList.contains('locked'))return;
+  if(getNick()&&!tosOk())openTosModal('reconsent');
+}
+
 function openNickGate(canCancel){
   const inp=document.getElementById('nInput');
   const err=document.getElementById('nErr');
@@ -1627,6 +1718,8 @@ function openNickGate(canCancel){
   sub.textContent='เริ่มใช้งาน';
   inp.value=canCancel?'':getNick();
   can.style.display=canCancel?'block':'none';
+  const tw=document.getElementById('tosWrap'), tc=document.getElementById('tosChk');
+  if(tw&&tc){tc.checked=false;tw.classList.remove('bad');tw.hidden=tosOk()}
   document.body.classList.add('need-nick');
   setTimeout(()=>{inp&&inp.focus()},60);
 }
@@ -1644,6 +1737,7 @@ function openNickGate(canCancel){
     const raw=inp.value.trim();
     if(!raw){err.textContent='กรุณาใส่ชื่อเล่นก่อนเข้าใช้งาน';inp.focus();return}
     if(raw.length>40){err.textContent='ชื่อเล่นยาวเกิน 40 ตัวอักษร';return}
+    if(!tosOk()){const tc=document.getElementById('tosChk');if(!tc||!tc.checked){err.textContent='กรุณาติ๊กยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัวก่อนเริ่มใช้งาน';const tw=document.getElementById('tosWrap');if(tw)tw.classList.add('bad');return}saveTos()}
     err.textContent='';
     sub.disabled=true;
     sub.textContent='กำลังดึงและถอดรหัส... (0/3 • 0%)';
@@ -1677,14 +1771,16 @@ function openNickGate(canCancel){
   };
   window._onPinUnlocked=function(){
     if(!getNick()){openNickGate(false)}
+    else if(!tosOk()){openTosModal('reconsent')}
     else{syncNow(false,false)}
   };
   window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushDirty(true)});
   window.addEventListener('pagehide',()=>{flushDirty(true)});
-  window.addEventListener('online',()=>{if(getNick())syncNow(false,false)});
+  window.addEventListener('online',()=>{if(getNick()&&tosOk())syncNow(false,false)});
   window.addEventListener('offline',()=>{setSyncProgress('off','ออฟไลน์',0,false)});
   if(!document.body.classList.contains('locked')){
     if(!getNick()){openNickGate(false)}
+    else if(!tosOk()){openTosModal('reconsent')}
     else{setTimeout(()=>syncNow(false,false),150)}
   }
 })();
