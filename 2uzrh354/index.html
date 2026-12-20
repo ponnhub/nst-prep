@@ -1660,6 +1660,7 @@ async function flushDirty(useKeepalive){
   if(okAll){
     meta.lastSync=Date.now();saveMeta(meta);
     setSyncProgress('ok','ซิงก์แล้ว (เข้ารหัส AES-256)',100,!useKeepalive);
+    if(!useKeepalive)reportAdminPresence('sync');
   }else{
     saveMeta(meta);
     setSyncProgress(navigator.onLine?'err':'off',navigator.onLine?'ซิงก์ไม่สำเร็จ':'ออฟไลน์',0,!useKeepalive);
