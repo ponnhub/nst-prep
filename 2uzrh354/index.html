@@ -396,6 +396,11 @@ body.dark #nickGate .tos-wrap{border-color:#4a4b52;background:rgba(255,255,255,.
 #nickGate .tos-wrap a,.tos-linkbtn{color:#1d5e2e;text-decoration:underline;font-weight:700;cursor:pointer;background:none;border:0;padding:0;font:inherit}
 body.dark #nickGate .tos-wrap a{color:#7fd39a}
 #nickGate .tos-wrap[hidden]{display:none}
+#tosModal .tos-wrap{display:flex;align-items:flex-start;gap:9px;text-align:left;margin:6px 0 10px;padding:10px 12px;border:1px solid #cfc9bb;border-radius:10px;background:rgba(0,0,0,.025);font-size:.92rem;line-height:1.45;cursor:pointer}
+body.dark #tosModal .tos-wrap{border-color:#4a4b52;background:rgba(255,255,255,.04)}
+#tosModal .tos-wrap.bad{border-color:#c62828;background:rgba(198,40,40,.07)}
+#tosModal .tos-wrap input[type=checkbox]{width:20px;height:20px;margin:1px 0 0;flex:0 0 auto;accent-color:#1f6b35;cursor:pointer}
+#tosModal .tos-wrap[hidden]{display:none}
 #tosModal{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px}
 #tosModal.on{display:flex}
 #tosModal .tbox{background:#fffdf8;color:#111;border:1px solid #bbb;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:460px;width:100%;max-height:88vh;overflow:auto;padding:22px 20px;font-family:Taviraj,serif;-webkit-overflow-scrolling:touch}
@@ -450,6 +455,7 @@ if(!ok)setTimeout(function(){var p=document.getElementById('gPin');p&&p.focus()}
 <li><b>เฉลย:</b> อ้างอิงตามไฟล์ต้นฉบับ บางชุดยังไม่มีเฉลยหรืออาจมีข้อคลาดเคลื่อนจากต้นฉบับ</li>
 </ol>
 <div class="tacc" id="tosAccepted">คุณยังไม่ได้กดยอมรับ</div>
+<label class="tos-wrap tre" id="tosReWrap" hidden><input type="checkbox" id="tosReChk"><span>ยอมรับ เงื่อนไขการใช้งาน และ นโยบายความเป็นส่วนตัว (PDPA) เวอร์ชัน <span id="tosReVer"></span></span></label>
 <button type="button" class="tbtn" id="tosAcceptBtn">ยอมรับเงื่อนไขเวอร์ชันใหม่</button>
 <button type="button" class="tbtn sec" id="tosCloseBtn">ปิด</button>
 <div class="terr" id="tosErr" role="alert"></div>
@@ -1351,12 +1357,15 @@ function mergeAppData(appId, loc, cld, cloudNewer){
   if(!cld||typeof cld!=='object')return loc;
   const newer=cloudNewer?cld:loc, older=cloudNewer?loc:cld;
   if(appId==='pp'){
-    return {
+    const out={
       ans:Object.assign({},older.ans||{},newer.ans||{}),
       star:Object.assign({},older.star||{},newer.star||{}),
       wrong:Object.assign({},older.wrong||{},newer.wrong||{}),
       done:Object.assign({},older.done||{},newer.done||{})
     };
+      const lt=loc._tos, ct=cld._tos;
+      if(lt||ct)out._tos=(lt&&ct)?(((lt.acceptedAt||0)>=(ct.acceptedAt||0))?lt:ct):(lt||ct);
+    return out;
   }
   if(appId==='mock'){
     const out={cur:{}};
@@ -1640,6 +1649,7 @@ async function syncNow(showToast, forceCloudReplace){
     }
     meta.lastSync=Date.now();
     saveMeta(meta);
+    try{adoptCloudTos();await pushTosMeta(nick,uid)}catch(e){}
     if(changedLocal){
       reloadAllApps();
       const act=document.activeElement;
@@ -1666,6 +1676,48 @@ function saveTos(){
   const v=JSON.stringify({version:TOS_VERSION,acceptedAt:Date.now()});
   try{localStorage.setItem(TOS_LS,v)}catch(e){}
   try{sessionStorage.setItem(TOS_LS,v)}catch(e){}
+  try{stampTosIntoPP(JSON.parse(v),true)}catch(e){}
+}
+// ToS acceptance is also kept inside the encrypted PP payload ("_tos") so it syncs across devices
+// without adding Firestore documents/fields (rules allow only app1/mock/pp with {payload,updatedAt,nickHash}).
+function readPPObj(){try{const o=JSON.parse(localStorage.getItem(PP_LS)||'{}');return (o&&typeof o==='object')?o:{}}catch(e){return {}}}
+function stampTosIntoPP(t,markDirty){
+  if(!t||!t.version)return false;
+  const o=readPPObj();
+  if(o._tos&&o._tos.version===t.version&&o._tos.acceptedAt===t.acceptedAt)return false;
+  o._tos={version:String(t.version),acceptedAt:Number(t.acceptedAt)||Date.now()};
+  try{localStorage.setItem(PP_LS,JSON.stringify(o))}catch(e){}
+  try{if(typeof ppSt==='object'&&ppSt)ppSt._tos=o._tos}catch(e){}
+  if(markDirty&&getNick())syncDirty.pp=true;
+  return true;
+}
+function adoptCloudTos(){
+  const o=readPPObj(), c=o._tos;
+  if(!c||!c.version)return;
+  const l=loadTos();
+  if(!l||!l.version){
+    if(c.version===TOS_VERSION){
+      const v=JSON.stringify({version:c.version,acceptedAt:c.acceptedAt||Date.now()});
+      try{localStorage.setItem(TOS_LS,v)}catch(e){}
+      const m=document.getElementById('tosModal');
+      if(m&&m.classList.contains('on')&&tosMode==='reconsent')m.classList.remove('on');
+    }
+  }
+}
+async function pushTosMeta(nick,uid){
+  const l=loadTos();
+  if(!l||!l.version||!nick)return;
+  if(l.version===TOS_VERSION){
+    stampTosIntoPP(l,false);
+    let ct=null;
+    try{const cloud=await fsGet(nick,uid,'pp');if(cloud&&cloud.payload)ct=(JSON.parse(cloud.payload)||{})._tos}catch(e){ct=null}
+    if(!ct||ct.version!==l.version||ct.acceptedAt!==l.acceptedAt||syncDirty.pp){
+      const raw=localStorage.getItem(PP_LS)||'{}';
+      const m=loadMeta();const ts=Math.max(Date.now(),(m.ts.pp||0)+1);
+      await fsPut(nick,uid,'pp',raw,ts,false);
+      m.ts.pp=ts;saveMeta(m);syncDirty.pp=false;
+    }
+  }
 }
 function fmtTosTime(ms){
   try{return new Date(ms).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})+' (เวลาไทย)'}catch(e){return new Date(ms).toString()}
@@ -1679,6 +1731,8 @@ function openTosModal(mode){
   document.getElementById('tosAccepted').textContent=t&&t.acceptedAt?('กดยอมรับแล้ว: เวอร์ชัน '+t.version+' • '+fmtTosTime(t.acceptedAt)+(t.version!==TOS_VERSION?' (เป็นเวอร์ชันก่อนหน้า)':'')):'คุณยังไม่ได้กดยอมรับ';
   const acc=document.getElementById('tosAcceptBtn'), cls=document.getElementById('tosCloseBtn');
   acc.style.display=tosMode==='reconsent'?'block':'none';
+  const rw=document.getElementById('tosReWrap');
+  if(rw){rw.hidden=tosMode!=='reconsent';rw.classList.remove('bad');document.getElementById('tosReChk').checked=false;document.getElementById('tosReVer').textContent=TOS_VERSION;}
   cls.style.display=tosMode==='reconsent'?'none':'block';
   cls.textContent=tosMode==='nick'?'กลับไปหน้าป้อนชื่อเล่น':'ปิด';
   document.getElementById('tosErr').textContent='';
@@ -1693,6 +1747,10 @@ function bindTosLinks(){
   const m=document.getElementById('tosModal');
   document.getElementById('tosCloseBtn').onclick=closeTosModal;
   document.getElementById('tosAcceptBtn').onclick=()=>{
+    if(tosMode==='reconsent'){
+      const rc=document.getElementById('tosReChk');
+      if(rc&&!rc.checked){document.getElementById('tosReWrap').classList.add('bad');document.getElementById('tosErr').textContent='กรุณาติ๊กยอมรับเงื่อนไขเวอร์ชันใหม่ก่อนใช้งานต่อ';return}
+    }
     saveTos();
     m.classList.remove('on');
     if(getNick())syncNow(false,false);
@@ -1700,6 +1758,8 @@ function bindTosLinks(){
   m.onclick=e=>{if(e.target===m)closeTosModal()};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&m.classList.contains('on'))closeTosModal()});
   document.querySelectorAll('#nickGate .tosLink').forEach(a=>{a.onclick=e=>{e.preventDefault();e.stopPropagation();openTosModal('nick')}});
+  const rchk=document.getElementById('tosReChk');
+  if(rchk)rchk.onchange=()=>{if(rchk.checked){document.getElementById('tosReWrap').classList.remove('bad');document.getElementById('tosErr').textContent=''}};
   const chk=document.getElementById('tosChk');
   if(chk)chk.onchange=()=>{if(chk.checked){document.getElementById('tosWrap').classList.remove('bad');document.getElementById('nErr').textContent=''}};
 })();
