@@ -377,6 +377,19 @@ body.dark .sync-st.busy{color:#fcd34d;border-color:#92400e}
 body.dark .sync-st.err,body.dark .sync-st.off{color:#fca5a5;border-color:#7f1d1d}
 .sync-acts{display:flex;gap:8px;flex-wrap:wrap}
 .sync-acts .btn{font-size:.85em;padding:6px 11px;border-radius:9px}
+.sync-prog{width:100%;display:none;flex-direction:column;gap:5px;padding-top:4px;border-top:1px dashed var(--line)}
+.sync-prog.on{display:flex}
+.sync-prog-txt{font-size:.82em;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.sync-prog-track{width:100%;height:6px;border-radius:999px;background:rgba(0,0,0,.1);overflow:hidden}
+body.dark .sync-prog-track{background:rgba(255,255,255,.14)}
+.sync-prog-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#16a34a,#22c55e);transition:width .2s ease}
+.sync-prog-fill.err{background:#dc2626}
+#syncFloat{position:fixed;top:10px;left:50%;transform:translateX(-50%) translateY(-16px);z-index:9500;width:min(360px,calc(100vw - 24px));background:var(--paper,#fffdf8);color:var(--ink,#111);border:1px solid var(--line,#cbd5e1);border-radius:12px;padding:9px 13px;box-shadow:0 6px 22px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;font-size:.86rem}
+body.dark #syncFloat{background:#1e2228;color:#eee;border-color:#3b4252}
+#syncFloat.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#syncFloat .sf-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;font-weight:600}
+#syncFloat .sf-pct{font-variant-numeric:tabular-nums;opacity:.85;font-size:.9em}
+
 </style>
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gTitle"><form class="gbox" id="gForm" autocomplete="off">
 <h1 id="gTitle">🔒 ติวนายสิบตำรวจ</h1><p>กรุณาใส่รหัสผ่านเพื่อเข้าใช้งาน</p>
@@ -392,6 +405,7 @@ document.getElementById('gForm').onsubmit=function(e){e.preventDefault();var v=d
 if(h(v)===H){try{(document.getElementById('gRem').checked?localStorage:sessionStorage).setItem(K,H)}catch(e){}document.body.classList.remove('locked');document.getElementById('gErr').textContent='';if(window._onPinUnlocked)window._onPinUnlocked()}
 else{document.getElementById('gErr').textContent='รหัสไม่ถูกต้อง กรุณาลองใหม่';document.getElementById('gPin').value='';document.getElementById('gPin').focus()}};
 if(!ok)setTimeout(function(){var p=document.getElementById('gPin');p&&p.focus()},50)})();</script>
+<div id="syncFloat" role="status" aria-live="polite"><div class="sf-row"><span id="sfTxt">กำลังซิงก์...</span><span class="sf-pct" id="sfPct">0%</span></div><div class="sync-prog-track"><div class="sync-prog-fill" id="sfFill"></div></div></div>
 <div id="nickGate" role="dialog" aria-modal="true" aria-labelledby="nTitle"><form class="gbox" id="nForm" autocomplete="off">
 <h1 id="nTitle">👤 ใส่ชื่อเล่นของคุณ</h1>
 <p>เพื่อจำและซิงก์ความคืบหน้าทั้ง 3 แอปข้ามเครื่อง</p>
@@ -1162,14 +1176,17 @@ function route(){stopTick();stopPpTick();$('#sheet').classList.remove('open');co
 window.addEventListener('hashchange',route);
 document.addEventListener('click',e=>{const im=e.target.closest('img.qimg');if(!im)return;e.stopPropagation();const z=$('#zoom');z.innerHTML='<img src="'+im.src+'"><div class="zc">แตะเพื่อปิด • ใช้สองนิ้วซูมได้</div>';z.style.display='block';},true);
 
-// ---------- NICKNAME + FIRESTORE CROSS-DEVICE SYNC (rtafsandbox) ----------
+// ---------- NICKNAME + AES-256-GCM ENCRYPTED FIRESTORE SYNC (research-thai-rtaf) ----------
 const NICK_LS='nstPrepNick';
 const META_LS='nstPrepSyncMeta';
-const FS_BASE='https://firestore.googleapis.com/v1/projects/rtafsandbox/databases/(default)/documents/nst_sync';
+const PIN_HASH='542daa';
+const ENC_PREFIX='enc:v1:';
+const FS_BASE='https://firestore.googleapis.com/v1/projects/research-thai-rtaf/databases/(default)/documents/nst_sync';
 const SYNC_KEYS={app1:LS, mock:'nstPrepMock1', pp:PP_LS};
-let syncState={status:'idle', msg:'', lastSync:0};
+let syncState={status:'idle', msg:'', pct:0, active:false, lastSync:0};
 let syncDirty={app1:false, mock:false, pp:false};
-let syncTimer=null, syncBusy=false, currentUid='';
+let syncTimer=null, syncFloatHideTimer=null, syncBusy=false, currentUid='';
+const encKeyCache={};
 
 function getNick(){try{return (localStorage.getItem(NICK_LS)||'').trim()}catch(e){return ''}}
 function normNick(n){return String(n||'').trim().toLowerCase()}
@@ -1204,6 +1221,66 @@ async function nickToUid(nick){
     return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
   }
   return sha256Fallback(msg);
+}
+
+function bytesToB64(bytes){
+  let bin='';
+  const CHUNK=0x8000;
+  for(let i=0;i<bytes.length;i+=CHUNK){
+    bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CHUNK));
+  }
+  return btoa(bin);
+}
+
+function b64ToBytes(b64){
+  const bin=atob(b64);
+  const out=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out;
+}
+
+async function getEncKey(nick){
+  const norm=normNick(nick);
+  if(encKeyCache[norm])return encKeyCache[norm];
+  if(!(window.crypto&&crypto.subtle))throw new Error('Web Crypto ไม่พร้อมใช้งาน');
+  const pass=PIN_HASH+':'+norm+':nst-prep-enc-v1';
+  const baseKey=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const aesKey=await crypto.subtle.deriveKey(
+    {name:'PBKDF2',salt:new TextEncoder().encode('nst-prep-pbkdf2-salt-v1'),iterations:100000,hash:'SHA-256'},
+    baseKey,
+    {name:'AES-GCM',length:256},
+    false,
+    ['encrypt','decrypt']
+  );
+  encKeyCache[norm]=aesKey;
+  return aesKey;
+}
+
+async function encryptPayload(nick, plainJson){
+  const key=await getEncKey(nick);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const pt=new TextEncoder().encode(plainJson);
+  const ctBuf=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,pt);
+  const ct=new Uint8Array(ctBuf);
+  const combined=new Uint8Array(12+ct.length);
+  combined.set(iv,0);
+  combined.set(ct,12);
+  return ENC_PREFIX+bytesToB64(combined);
+}
+
+async function decryptPayload(nick, stored){
+  if(!stored)return '{}';
+  if(stored.startsWith(ENC_PREFIX)){
+    const key=await getEncKey(nick);
+    const bytes=b64ToBytes(stored.slice(ENC_PREFIX.length));
+    if(bytes.length<13)throw new Error('ข้อมูลเข้ารหัสไม่สมบูรณ์');
+    const iv=bytes.subarray(0,12);
+    const ct=bytes.subarray(12);
+    const ptBuf=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,ct);
+    return new TextDecoder().decode(ptBuf);
+  }
+  // Fallback for legacy plaintext document (read-only; writes always encrypt)
+  return stored;
 }
 
 function reloadAllApps(){
@@ -1284,62 +1361,109 @@ function mergeAppData(appId, loc, cld, cloudNewer){
   return out;
 }
 
-function setSyncState(status, msg){
+function setSyncProgress(status, msg, pct, showFloat){
   syncState.status=status;
   if(msg!==undefined)syncState.msg=msg;
+  if(pct!==undefined)syncState.pct=Math.max(0,Math.min(100,Math.round(pct)));
+  syncState.active=(status==='busy');
   if(status==='ok')syncState.lastSync=Date.now();
-  updateSyncBadge();
+  updateSyncUI(showFloat);
 }
 
 function syncBadgeText(){
-  if(syncState.status==='busy')return {cls:'busy',txt:'⏳ กำลังซิงก์...'};
-  if(syncState.status==='ok')return {cls:'ok',txt:'✓ ซิงก์แล้ว'};
+  if(syncState.status==='busy')return {cls:'busy',txt:'⏳ '+(syncState.msg||'กำลังซิงก์...')};
+  if(syncState.status==='ok')return {cls:'ok',txt:'🔒 ซิงก์แล้ว (AES-256)'};
   if(syncState.status==='off')return {cls:'off',txt:'☁️ ออฟไลน์'};
   if(syncState.status==='err')return {cls:'err',txt:'⚠️ ซิงก์ไม่สำเร็จ'};
-  return {cls:'',txt:'พร้อมซิงก์'};
+  return {cls:'',txt:'🔒 พร้อมซิงก์ (AES-256)'};
 }
 
-function updateSyncBadge(){
-  const el=document.getElementById('syncStatusPill');
-  if(!el)return;
+function updateSyncUI(showFloat){
+  const pill=document.getElementById('syncStatusPill');
   const b=syncBadgeText();
-  el.className='sync-st '+b.cls;
-  el.textContent=b.txt;
+  if(pill){pill.className='sync-st '+b.cls;pill.textContent=b.txt}
+  const pw=document.getElementById('syncProgWrap');
+  const pt=document.getElementById('syncProgText');
+  const pp=document.getElementById('syncProgPct');
+  const pf=document.getElementById('syncProgFill');
+  if(pw&&pt&&pp&&pf){
+    const showBar=(syncState.status==='busy'||(syncState.msg&&syncState.pct>0&&syncState.status==='ok'));
+    pw.classList.toggle('on',showBar);
+    pt.textContent=syncState.msg||'';
+    pp.textContent=syncState.pct+'%';
+    pf.style.width=syncState.pct+'%';
+    pf.classList.toggle('err',syncState.status==='err');
+  }
+  const nSub=document.getElementById('nSubmit');
+  if(nSub&&nSub.disabled&&syncState.status==='busy'&&syncState.msg){
+    nSub.textContent=syncState.msg;
+  }
+  const fl=document.getElementById('syncFloat');
+  const ft=document.getElementById('sfTxt');
+  const fp=document.getElementById('sfPct');
+  const ff=document.getElementById('sfFill');
+  if(fl&&ft&&fp&&ff){
+    const onToc=document.body.classList.contains('theme-toc');
+    const locked=document.body.classList.contains('locked')||document.body.classList.contains('need-nick');
+    if(!locked&&(showFloat||!onToc)&&(syncState.status==='busy'||syncState.status==='ok'||syncState.status==='err')){
+      ft.textContent=syncState.status==='ok'?'🔒 ซิงก์แล้ว (เข้ารหัส AES-256)':(syncState.msg||'กำลังซิงก์...');
+      fp.textContent=syncState.pct+'%';
+      ff.style.width=syncState.pct+'%';
+      ff.classList.toggle('err',syncState.status==='err');
+      clearTimeout(syncFloatHideTimer);
+      if(syncState.status==='busy'){
+        fl.classList.add('on');
+      }else if(showFloat||fl.classList.contains('on')){
+        fl.classList.add('on');
+        syncFloatHideTimer=setTimeout(()=>fl.classList.remove('on'),1600);
+      }
+    }
+  }
 }
 
 function renderSyncBarHtml(){
   const nick=getNick();
   const b=syncBadgeText();
+  const showBar=(syncState.status==='busy');
   return '<div class="sync-bar" id="syncBar">'+
     '<div class="sync-info"><span class="sync-nick">👤 '+esc(nick||'ยังไม่ระบุชื่อเล่น')+'</span>'+
     '<span class="sync-st '+b.cls+'" id="syncStatusPill">'+b.txt+'</span></div>'+
     '<div class="sync-acts"><button type="button" class="btn sm" id="syncNowBtn">🔄 ซิงก์ตอนนี้</button>'+
-    '<button type="button" class="btn sm" id="changeNickBtn">เปลี่ยนชื่อเล่น</button></div></div>';
+    '<button type="button" class="btn sm" id="changeNickBtn">เปลี่ยนชื่อเล่น</button></div>'+
+    '<div class="sync-prog'+(showBar?' on':'')+'" id="syncProgWrap">'+
+      '<div class="sync-prog-txt"><span id="syncProgText">'+esc(syncState.msg||'')+'</span><span id="syncProgPct">'+syncState.pct+'%</span></div>'+
+      '<div class="sync-prog-track"><div class="sync-prog-fill" id="syncProgFill" style="width:'+syncState.pct+'%"></div></div>'+
+    '</div></div>';
 }
 
 function bindSyncBar(){
   const sb=document.getElementById('syncNowBtn');
-  if(sb)sb.onclick=()=>{syncNow(true)};
+  if(sb)sb.onclick=()=>{syncNow(true,false)};
   const cb=document.getElementById('changeNickBtn');
   if(cb)cb.onclick=()=>{openNickGate(true)};
 }
 
-async function fsGet(uid, appId){
+async function fsGet(nick, uid, appId){
   const r=await fetch(FS_BASE+'/'+uid+'/app/'+appId,{method:'GET',cache:'no-store'});
   if(r.status===404)return null;
   if(!r.ok)throw new Error('HTTP '+r.status);
   const doc=await r.json();
   const f=doc.fields||{};
+  const rawStored=f.payload&&f.payload.stringValue?f.payload.stringValue:'{}';
+  const wasEncrypted=rawStored.startsWith(ENC_PREFIX);
+  const plain=await decryptPayload(nick,rawStored);
   return {
-    payload:f.payload&&f.payload.stringValue?f.payload.stringValue:'{}',
+    payload:plain,
+    wasEncrypted,
     updatedAt:f.updatedAt&&f.updatedAt.integerValue?Number(f.updatedAt.integerValue):0
   };
 }
 
-async function fsPut(uid, appId, payloadStr, updatedAt, useKeepalive){
-  if(payloadStr.length>=900000)throw new Error('Payload too large');
+async function fsPut(nick, uid, appId, plainJson, updatedAt, useKeepalive){
+  const encrypted=await encryptPayload(nick,plainJson);
+  if(encrypted.length>=900000)throw new Error('Payload too large');
   const body=JSON.stringify({fields:{
-    payload:{stringValue:payloadStr},
+    payload:{stringValue:encrypted},
     updatedAt:{integerValue:String(Math.floor(updatedAt))},
     nickHash:{stringValue:uid}
   }});
@@ -1356,7 +1480,7 @@ function syncMarkDirty(appId){
   const m=loadMeta();
   m.ts[appId]=Date.now();
   saveMeta(m);
-  setSyncState('busy');
+  setSyncProgress('busy','รอซิงก์ขึ้นคลาวด์...',15,false);
   clearTimeout(syncTimer);
   syncTimer=setTimeout(()=>flushDirty(false),1500);
 }
@@ -1366,101 +1490,115 @@ async function flushDirty(useKeepalive){
   if(!nick)return;
   const keys=Object.keys(syncDirty).filter(k=>syncDirty[k]);
   if(!keys.length)return;
-  if(!navigator.onLine){setSyncState('off');return}
+  if(!navigator.onLine){setSyncProgress('off','ออฟไลน์',0,false);return}
   clearTimeout(syncTimer);syncTimer=null;
   const uid=currentUid||(await nickToUid(nick));
   currentUid=uid;
   const meta=loadMeta();
   meta.uid=uid;
-  setSyncState('busy');
-  let okAll=true;
+  const total=keys.length;
+  let done=0, okAll=true;
+  setSyncProgress('busy','กำลังเข้ารหัสและซิงก์... (0/'+total+' • 10%)',10,!useKeepalive);
   for(const appId of keys){
     const lsKey=SYNC_KEYS[appId];
     const raw=localStorage.getItem(lsKey)||'{}';
     const ts=meta.ts[appId]||Date.now();
     try{
-      await fsPut(uid,appId,raw,ts,useKeepalive);
+      await fsPut(nick,uid,appId,raw,ts,useKeepalive);
       syncDirty[appId]=false;
       meta.ts[appId]=ts;
+      done++;
+      const pct=Math.round((done/total)*100);
+      setSyncProgress('busy','กำลังเข้ารหัสและซิงก์... ('+done+'/'+total+' • '+pct+'%)',pct,!useKeepalive);
     }catch(e){
       okAll=false;
     }
   }
-  if(okAll){meta.lastSync=Date.now();saveMeta(meta);setSyncState('ok')}
-  else{saveMeta(meta);setSyncState(navigator.onLine?'err':'off')}
+  if(okAll){
+    meta.lastSync=Date.now();saveMeta(meta);
+    setSyncProgress('ok','ซิงก์แล้ว (เข้ารหัส AES-256)',100,!useKeepalive);
+  }else{
+    saveMeta(meta);
+    setSyncProgress(navigator.onLine?'err':'off',navigator.onLine?'ซิงก์ไม่สำเร็จ':'ออฟไลน์',0,!useKeepalive);
+  }
 }
 
 async function syncNow(showToast, forceCloudReplace){
   const nick=getNick();
   if(!nick)return;
-  if(!navigator.onLine){setSyncState('off');if(showToast)toast('ออฟไลน์ — ซิงก์ไม่ได้ตอนนี้');return}
+  if(!navigator.onLine){setSyncProgress('off','ออฟไลน์',0,false);if(showToast)toast('ออฟไลน์ — ซิงก์ไม่ได้ตอนนี้');return}
   if(syncBusy)return;
   syncBusy=true;
-  setSyncState('busy');
+  const apps=['app1','mock','pp'];
+  const total=apps.length;
+  let done=0;
+  setSyncProgress('busy','กำลังเตรียมคีย์เข้ารหัส AES-256...',8,true);
   try{
-    const uid=await nickToUid(nick);
+    const [uid]=await Promise.all([nickToUid(nick),getEncKey(nick)]);
     currentUid=uid;
     const meta=loadMeta();
     meta.uid=uid;
     let changedLocal=false;
-    await Promise.all(['app1','mock','pp'].map(async appId=>{
+    setSyncProgress('busy','กำลังดึงและถอดรหัส... (0/3 • 15%)',15,true);
+    for(const appId of apps){
       const lsKey=SYNC_KEYS[appId];
       const localRaw=localStorage.getItem(lsKey)||'';
       let localObj={};try{localObj=localRaw?JSON.parse(localRaw):{}}catch(e){localObj={}}
       const localTs=meta.ts[appId]||0;
-      const cloud=await fsGet(uid,appId);
+      const cloud=await fsGet(nick,uid,appId);
       if(forceCloudReplace){
         if(cloud&&cloud.payload){
           localStorage.setItem(lsKey,cloud.payload);
           meta.ts[appId]=cloud.updatedAt||Date.now();
           changedLocal=true;
+          if(!cloud.wasEncrypted){await fsPut(nick,uid,appId,cloud.payload,meta.ts[appId],false)}
         }else{
           localStorage.removeItem(lsKey);
           meta.ts[appId]=0;
           changedLocal=true;
         }
         syncDirty[appId]=false;
-        return;
-      }
-      if(!cloud){
+      }else if(!cloud){
         if(hasAnyData(appId,localObj)||syncDirty[appId]){
           const now=localTs||Date.now();
-          await fsPut(uid,appId,JSON.stringify(localObj),now,false);
+          await fsPut(nick,uid,appId,JSON.stringify(localObj),now,false);
           meta.ts[appId]=now;
           syncDirty[appId]=false;
         }
-        return;
-      }
-      if(cloud.payload===localRaw){
+      }else if(cloud.payload===localRaw){
         meta.ts[appId]=Math.max(localTs,cloud.updatedAt);
-        syncDirty[appId]=false;
-        return;
-      }
-      let cloudObj={};try{cloudObj=JSON.parse(cloud.payload)}catch(e){cloudObj={}}
-      if(!hasAnyData(appId,localObj)&&!syncDirty[appId]){
-        localStorage.setItem(lsKey,cloud.payload);
-        meta.ts[appId]=cloud.updatedAt;
-        changedLocal=true;
-      }else if(cloud.updatedAt>localTs&&!syncDirty[appId]){
-        localStorage.setItem(lsKey,cloud.payload);
-        meta.ts[appId]=cloud.updatedAt;
-        changedLocal=true;
-      }else if(localTs>cloud.updatedAt&&!hasAnyData(appId,cloudObj)){
-        await fsPut(uid,appId,JSON.stringify(localObj),localTs,false);
+        if(!cloud.wasEncrypted){await fsPut(nick,uid,appId,cloud.payload,meta.ts[appId],false)}
         syncDirty[appId]=false;
       }else{
-        const merged=mergeAppData(appId,localObj,cloudObj,cloud.updatedAt>=localTs);
-        const mergedRaw=JSON.stringify(merged);
-        const now=Math.max(Date.now(),cloud.updatedAt+1,localTs+1);
-        localStorage.setItem(lsKey,mergedRaw);
-        meta.ts[appId]=now;
-        changedLocal=true;
-        if(mergedRaw!==cloud.payload){
-          await fsPut(uid,appId,mergedRaw,now,false);
+        let cloudObj={};try{cloudObj=JSON.parse(cloud.payload)}catch(e){cloudObj={}}
+        if(!hasAnyData(appId,localObj)&&!syncDirty[appId]){
+          localStorage.setItem(lsKey,cloud.payload);
+          meta.ts[appId]=cloud.updatedAt;
+          changedLocal=true;
+        }else if(cloud.updatedAt>localTs&&!syncDirty[appId]){
+          localStorage.setItem(lsKey,cloud.payload);
+          meta.ts[appId]=cloud.updatedAt;
+          changedLocal=true;
+        }else if(localTs>cloud.updatedAt&&!hasAnyData(appId,cloudObj)){
+          await fsPut(nick,uid,appId,JSON.stringify(localObj),localTs,false);
+          syncDirty[appId]=false;
+        }else{
+          const merged=mergeAppData(appId,localObj,cloudObj,cloud.updatedAt>=localTs);
+          const mergedRaw=JSON.stringify(merged);
+          const now=Math.max(Date.now(),cloud.updatedAt+1,localTs+1);
+          localStorage.setItem(lsKey,mergedRaw);
+          meta.ts[appId]=now;
+          changedLocal=true;
+          if(mergedRaw!==cloud.payload||!cloud.wasEncrypted){
+            await fsPut(nick,uid,appId,mergedRaw,now,false);
+          }
+          syncDirty[appId]=false;
         }
-        syncDirty[appId]=false;
       }
-    }));
+      done++;
+      const pct=Math.round((done/total)*100);
+      setSyncProgress('busy','กำลังดึงและถอดรหัส... ('+done+'/'+total+' • '+pct+'%)',pct,true);
+    }
     meta.lastSync=Date.now();
     saveMeta(meta);
     if(changedLocal){
@@ -1469,10 +1607,10 @@ async function syncNow(showToast, forceCloudReplace){
       const typing=act&&(act.tagName==='INPUT'||act.tagName==='TEXTAREA');
       if(!typing)route();
     }
-    setSyncState('ok');
-    if(showToast)toast('ซิงก์ข้อมูลเรียบร้อย ✓');
+    setSyncProgress('ok','ซิงก์แล้ว (เข้ารหัส AES-256)',100,true);
+    if(showToast)toast('ซิงก์ข้อมูลเรียบร้อย (AES-256) ✓');
   }catch(e){
-    setSyncState(navigator.onLine?'err':'off');
+    setSyncProgress(navigator.onLine?'err':'off',navigator.onLine?'ซิงก์ไม่สำเร็จ':'ออฟไลน์',0,true);
     if(showToast)toast('ซิงก์ไม่สำเร็จ: '+(e&&e.message?e.message:'ลองใหม่'));
   }finally{
     syncBusy=false;
@@ -1508,7 +1646,7 @@ function openNickGate(canCancel){
     if(raw.length>40){err.textContent='ชื่อเล่นยาวเกิน 40 ตัวอักษร';return}
     err.textContent='';
     sub.disabled=true;
-    sub.textContent='กำลังโหลดข้อมูล...';
+    sub.textContent='กำลังดึงและถอดรหัส... (0/3 • 0%)';
     const prevNick=getNick();
     const isSwitch=!!(prevNick&&normNick(prevNick)!==normNick(raw));
     try{
@@ -1544,7 +1682,7 @@ function openNickGate(canCancel){
   window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushDirty(true)});
   window.addEventListener('pagehide',()=>{flushDirty(true)});
   window.addEventListener('online',()=>{if(getNick())syncNow(false,false)});
-  window.addEventListener('offline',()=>{setSyncState('off')});
+  window.addEventListener('offline',()=>{setSyncProgress('off','ออฟไลน์',0,false)});
   if(!document.body.classList.contains('locked')){
     if(!getNick()){openNickGate(false)}
     else{setTimeout(()=>syncNow(false,false),150)}
